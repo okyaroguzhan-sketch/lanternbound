@@ -63,7 +63,39 @@ var perf_metrics: Dictionary = {
 	"warmup_textures_warmed": 0,
 }
 
+# Phones: the 1280x720 design shrinks to ~40 pt touch pads and ~9 pt text on a landscape
+# iPhone. Scale the whole canvas up on small touch screens so controls and text stay readable.
+const MOBILE_SHORT_SIDE_PT := 520.0
+const MOBILE_MAX_UI_SCALE := 1.4
+
+func _short_side_points() -> float:
+	var win := DisplayServer.window_get_size()
+	var short_px := float(mini(win.x, win.y))
+	if short_px <= 0.0:
+		return 9999.0
+	if OS.has_feature("web"):
+		var dpr := DisplayServer.screen_get_scale()
+		return short_px / maxf(1.0, dpr)
+	if OS.has_feature("mobile"):
+		var dpi := float(DisplayServer.screen_get_dpi())
+		return short_px / maxf(1.0, dpi / 160.0)
+	return 9999.0
+
+func _apply_mobile_ui_scale() -> void:
+	if not DisplayServer.is_touchscreen_available():
+		return
+	var pts := _short_side_points()
+	var f := 1.0
+	if pts < MOBILE_SHORT_SIDE_PT:
+		f = clampf(MOBILE_SHORT_SIDE_PT / pts, 1.0, MOBILE_MAX_UI_SCALE)
+	var win := get_window()
+	if win != null and absf(win.content_scale_factor - f) > 0.01:
+		win.content_scale_factor = f
+
 func _ready() -> void:
+	_apply_mobile_ui_scale()
+	if get_viewport() != null:
+		get_viewport().size_changed.connect(_apply_mobile_ui_scale)
 	_warmup_layer = CanvasLayer.new()
 	_warmup_layer.name = "WarmupLayer"
 	_warmup_layer.layer = -20
