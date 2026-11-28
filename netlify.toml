@@ -1,0 +1,4 @@
+# Netlify: no build step; the Godot web export in web_build/ is published as-is.
+[build]
+  publish = "web_build"
+  command = ""

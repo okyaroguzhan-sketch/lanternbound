@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/test_tier5_adversarial.gd" id="1_t5"]
+
+[node name="TestTier5Adversarial" type="Node"]
+script = ExtResource("1_t5")

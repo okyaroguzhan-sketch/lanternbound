@@ -1,0 +1,7 @@
+# Godot editor cache and local tooling
+godot/.godot/
+godot/android/build/
+.netlify/
+*.tmp
+*.tgz
+*.zip
