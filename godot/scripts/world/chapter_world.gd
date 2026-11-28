@@ -6,6 +6,7 @@ signal collectible_picked(col_id: String, kind: String)
 signal hazard_hit(hz_id: String, kind: String)
 signal encounter_triggered(enc: Dictionary)
 signal risk_shrine_claimed(shrine_id: String, bounty: int)
+signal relic_picked(relic_id: String)
 
 var chapter: Dictionary = {}
 var defne: DefneController
@@ -34,6 +35,8 @@ var _train_scroll_offset: float = 0.0
 var hazard_nodes: Dictionary = {}
 var hazard_meta: Dictionary = {}
 var collectible_nodes: Dictionary = {}
+var relic_nodes: Dictionary = {}
+var house_nodes: Dictionary = {}
 var encounter_nodes: Dictionary = {}
 # Sneakable shadows: {eid: {"sprite": Sprite2D, "period": float, "open": float}}.
 # While a shadow's eyes are closed Defne can slip past it if she keeps walking.
@@ -311,6 +314,8 @@ func clear() -> void:
 	hazard_nodes.clear()
 	hazard_meta.clear()
 	collectible_nodes.clear()
+	relic_nodes.clear()
+	house_nodes.clear()
 	encounter_nodes.clear()
 	sneak_encounters.clear()
 	fg_occluders.clear()
@@ -465,6 +470,17 @@ func load_chapter(ch: Dictionary) -> void:
 	for col in ch.get("collectibles", []):
 		if not GameState.has_light(ch_id, String(col["id"])):
 			_spawn_collectible(ch_id, col)
+
+	# 6b. Grandpa's belongings and enterable houses
+	var skey := RelicsData.stage_key(ch)
+	for r in ch.get("relics", []):
+		if String(r.get("house", "")) == "" and not GameState.has_relic(skey, String(r["id"])):
+			_spawn_relic(ch_id, r)
+			var under := String(r.get("replace", ""))
+			if collectible_nodes.has(under) and is_instance_valid(collectible_nodes[under]):
+				(collectible_nodes[under] as Node2D).visible = false
+	for h in ch.get("houses", []):
+		_spawn_house_door(ch_id, h)
 
 	# 7. Living Hazards (static + patrolling + jumpable)
 	for hz in ch.get("hazards", []):
@@ -3269,6 +3285,18 @@ func _process(delta: float) -> void:
 			var base := float(fl["base"])
 			pl.energy = base + sin(time_sec * 9.5 + ph) * 0.14 + cos(time_sec * 15.2 + ph) * 0.08
 
+	for rid in relic_nodes:
+		var rn := relic_nodes[rid] as Node2D
+		if is_instance_valid(rn):
+			rn.position.y = float(rn.get_meta("base_y")) + sin(time_sec * 2.4 + float(rn.get_meta("phase"))) * 7.0
+			var halo := rn.get_node_or_null("Halo") as Node2D
+			if halo != null:
+				var hs := 1.0 + sin(time_sec * 3.2) * 0.12
+				halo.scale = Vector2(hs, hs)
+	for hid in house_nodes:
+		var hn := house_nodes[hid] as Node2D
+		if is_instance_valid(hn):
+			hn.modulate.a = float(hn.get_meta("alpha", 1.0)) * (0.75 + sin(time_sec * 2.0) * 0.25)
 	for cid in collectible_nodes:
 		var node: Node = collectible_nodes[cid]
 		if is_instance_valid(node) and node is Node2D:
@@ -3489,3 +3517,87 @@ func _update_fg_occluders(delta: float) -> void:
 		var behind := absf(defne.position.x - sp.position.x) < half_w
 		var target_a := 0.32 if behind else 1.0
 		sp.modulate.a = lerpf(sp.modulate.a, target_a, clampf(delta * 6.0, 0.0, 1.0))
+
+# One of Grandpa's belongings, floating where it can be reached (often high up).
+func _spawn_relic(ch_id: String, r: Dictionary) -> void:
+	var rid := String(r["id"])
+	var px := float(r["x"]) * ChaptersData.WORLD_SCALE
+	var py := ChaptersData.ground_pixel_y(ch_id, float(r["x"])) - float(r["y"]) * ChaptersData.WORLD_SCALE
+	var area := Area2D.new()
+	area.name = "Relic_" + rid
+	area.position = Vector2(px, py)
+	area.z_index = 12
+	area.set_meta("base_y", py)
+	area.set_meta("phase", float(r["x"]) * 0.37)
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 34.0
+	shape.shape = circle
+	area.add_child(shape)
+	var halo := Node2D.new()
+	halo.name = "Halo"
+	halo.add_child(_make_circle_poly(40.0, Color("#ffcf6a", 0.18), 20))
+	halo.add_child(_make_circle_poly(27.0, Color("#ffe3a0", 0.35), 20))
+	area.add_child(halo)
+	area.add_child(_make_circle_poly(21.0, Color("#5a3a1e", 0.85), 20))
+	var spr := Sprite2D.new()
+	spr.name = "Icon"
+	spr.texture = load(RelicsData.icon_path(String(r.get("icon", "photo"))))
+	spr.scale = Vector2(0.52, 0.52)
+	spr.modulate = Color("#ffe7a8")
+	area.add_child(spr)
+	area.body_entered.connect(func(body):
+		if body == defne and relic_nodes.has(rid) and not bool(area.get_meta("taken", false)):
+			area.set_meta("taken", true)
+			emit_signal("relic_picked", rid)
+			clear_relic.call_deferred(rid)
+	)
+	add_child(area)
+	relic_nodes[rid] = area
+
+func clear_relic(rid: String) -> void:
+	if not relic_nodes.has(rid):
+		return
+	var n: Node2D = relic_nodes[rid]
+	relic_nodes.erase(rid)
+	if is_instance_valid(n):
+		_spawn_one_shot_burst(n.global_position, Color("#ffd98a"), 18)
+		_detach_and_free(n)
+
+# Warm light in the doorway of a house that can be entered.
+func _spawn_house_door(ch_id: String, h: Dictionary) -> void:
+	var hid := String(h["id"])
+	var px := float(h["x"]) * ChaptersData.WORLD_SCALE
+	var gy := ChaptersData.ground_pixel_y(ch_id, float(h["x"]))
+	var door := Node2D.new()
+	door.name = "Door_" + hid
+	door.position = Vector2(px, gy)
+	door.z_index = -1
+	var arch := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for k in range(13):
+		var a := PI + float(k) / 12.0 * PI
+		pts.append(Vector2(cos(a) * 26.0, -70.0 + sin(a) * 26.0))
+	pts.append(Vector2(26, 0))
+	pts.append(Vector2(-26, 0))
+	arch.polygon = pts
+	arch.color = Color("#ffd27a", 0.55)
+	door.add_child(arch)
+	door.add_child(_make_circle_poly(46.0, Color("#ffcf6a", 0.12), 20))
+	var mark := Label.new()
+	mark.text = "✦"
+	mark.position = Vector2(-9, -128)
+	mark.add_theme_font_size_override("font_size", 22)
+	mark.add_theme_color_override("font_color", Color("#fff0b8"))
+	door.add_child(mark)
+	door.set_meta("alpha", 1.0)
+	add_child(door)
+	house_nodes[hid] = door
+
+func set_house_searched(hid: String) -> void:
+	if house_nodes.has(hid) and is_instance_valid(house_nodes[hid]):
+		var n: Node2D = house_nodes[hid]
+		n.set_meta("alpha", 0.35)
+		for c in n.get_children():
+			if c is Label:
+				c.visible = false

@@ -24,6 +24,7 @@ var vibration: bool = true
 var large_text: bool = false
 var stages_enabled: bool = true
 var stage_progress: Dictionary = {}
+var relics_found: Dictionary = {}
 var collected_lights: Dictionary = {}
 var full_unlocked: bool = false
 var muted: bool = false
@@ -74,6 +75,7 @@ func _reset_defaults() -> void:
 	large_text = false
 	stages_enabled = true
 	stage_progress = {}
+	relics_found = {}
 	collected_lights = {}
 	full_unlocked = false
 	muted = false
@@ -192,6 +194,7 @@ func load_data() -> void:
 			var v = sp_val[k]
 			if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
 				stage_progress[String(k)] = clampi(int(v), 0, 3)
+	relics_found = _sanitize_string_array_dict(parsed.get("relics_found", {}))
 	var fu_val = parsed.get("full_unlocked", false)
 	full_unlocked = fu_val if typeof(fu_val) == TYPE_BOOL else false
 	var mu_val = parsed.get("muted", false)
@@ -248,6 +251,7 @@ func save_data() -> void:
 		"large_text": large_text,
 		"stages_enabled": stages_enabled,
 		"stage_progress": stage_progress,
+		"relics_found": relics_found,
 		"collected_lights": collected_lights,
 		"full_unlocked": full_unlocked,
 		"muted": muted,
@@ -484,3 +488,22 @@ func mark_stage_completed(idx: int, stage: int) -> void:
 	var cid := String(all[idx]["id"])
 	stage_progress[cid] = maxi(int(stage_progress.get(cid, 0)), stage)
 	save_data()
+
+# Grandpa's belongings, per stage key "<chapter_id>_<stage>".
+func mark_relic(stage_key: String, relic_id: String) -> bool:
+	var raw = relics_found.get(stage_key, [])
+	var list: Array = raw if raw is Array else []
+	if list.has(relic_id):
+		return false
+	list.append(relic_id)
+	relics_found[stage_key] = list
+	save_data()
+	return true
+
+func has_relic(stage_key: String, relic_id: String) -> bool:
+	var raw = relics_found.get(stage_key, [])
+	return raw is Array and (raw as Array).has(relic_id)
+
+func relic_count(stage_key: String) -> int:
+	var raw = relics_found.get(stage_key, [])
+	return (raw as Array).size() if raw is Array else 0

@@ -42,6 +42,10 @@ signal modal_state_changed(is_open: bool)
 signal upgrade_purchased(upgrade_id: String)
 signal choice_made(choice_id: String, option: String)
 
+var relic_status := Vector2i(0, 0)
+var end_relic_row: HFlowContainer
+var end_relic_lbl: Label
+
 var safe_root: Control
 var hud_panel: PanelContainer
 var chap_lbl: Label
@@ -1048,6 +1052,23 @@ func _build_end_banner() -> void:
 	end_stats_lbl.add_theme_font_size_override("font_size", 16)
 	end_stats_lbl.add_theme_color_override("font_color", Color("#f2e5c8"))
 	v.add_child(end_stats_lbl)
+
+	# Grandpa's belongings: found ones glow, missing ones are dark silhouettes.
+	end_relic_lbl = Label.new()
+	end_relic_lbl.name = "EndRelicLbl"
+	end_relic_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_relic_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	end_relic_lbl.add_theme_font_size_override("font_size", 16)
+	end_relic_lbl.add_theme_color_override("font_color", Color("#ffe3a0"))
+	end_relic_lbl.visible = false
+	v.add_child(end_relic_lbl)
+	end_relic_row = HFlowContainer.new()
+	end_relic_row.name = "EndRelicRow"
+	end_relic_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	end_relic_row.add_theme_constant_override("h_separation", 10)
+	end_relic_row.add_theme_constant_override("v_separation", 6)
+	end_relic_row.visible = false
+	v.add_child(end_relic_row)
 
 	var row := HFlowContainer.new()
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -2309,6 +2330,8 @@ func update_hud(progress_x: float, max_x: float, warmth: float, bond: float, mis
 	bond_bar.max_value = 100.0
 	bond_bar.value = bond
 	var new_mission := "%s (%d/%d)" % [mission_text, done, total]
+	if relic_status.y > 0:
+		new_mission += "  ·  ◆ %d/%d" % [relic_status.x, relic_status.y]
 	var mission_changed := (mission_lbl.text != new_mission)
 	mission_lbl.text = new_mission
 	if amber_lbl != null:
@@ -2560,6 +2583,8 @@ func show_end_banner(ch: Dictionary, stars: int = -1, end_stats: Dictionary = {}
 				end_stats_lbl.text += "\n%s: %s" % [I18n.tr_text("end.choice_label"), I18n.tr_text(sum_key)]
 		end_stats_lbl.visible = true
 
+	var relic_missing := _fill_end_relics(ch)
+
 	var next_idx := int(ch["index"]) + 1
 	var all := ChaptersData.get_all()
 	var st_now := int(ch.get("stage", 1))
@@ -2577,7 +2602,7 @@ func show_end_banner(ch: Dictionary, stars: int = -1, end_stats: Dictionary = {}
 		btn_end_next.visible = true
 	else:
 		btn_end_next.visible = false
-	btn_end_restart.text = I18n.tr_text("menu.restart")
+	btn_end_restart.text = I18n.tr_text("menu.replayFind" if relic_missing > 0 else "menu.restart")
 	btn_end_home.text = I18n.tr_text("menu.backToTitle")
 	end_panel.visible = true
 	sync_mobile_controls_visibility()
@@ -3494,3 +3519,61 @@ func _hud_icon(icon_name: String, tint: Color, sz: float = 18.0) -> TextureRect:
 	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return tr
+
+func set_relic_status(found: int, total: int) -> void:
+	relic_status = Vector2i(found, total)
+
+# Returns how many belongings are still missing in this stage.
+func _fill_end_relics(ch: Dictionary) -> int:
+	if end_relic_row == null:
+		return 0
+	for c in end_relic_row.get_children():
+		c.queue_free()
+	var relics: Array = ch.get("relics", [])
+	if relics.is_empty():
+		end_relic_row.visible = false
+		end_relic_lbl.visible = false
+		return 0
+	var skey := RelicsData.stage_key(ch)
+	var got := 0
+	for r in relics:
+		var has := GameState.has_relic(skey, String(r["id"]))
+		if has:
+			got += 1
+		var cell := VBoxContainer.new()
+		cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		var disc := PanelContainer.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("#5a3a1e") if has else Color(0.12, 0.09, 0.07, 0.9)
+		st.set_corner_radius_all(30)
+		st.border_color = Color("#ffcf6a") if has else Color("#6e5a44")
+		st.set_border_width_all(2)
+		st.content_margin_left = 6
+		st.content_margin_right = 6
+		st.content_margin_top = 6
+		st.content_margin_bottom = 6
+		disc.add_theme_stylebox_override("panel", st)
+		var ic := TextureRect.new()
+		ic.texture = load(RelicsData.icon_path(String(r.get("icon", "photo"))))
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(40, 40)
+		ic.modulate = Color("#ffe3a0") if has else Color(0.42, 0.36, 0.3, 0.9)
+		disc.add_child(ic)
+		cell.add_child(disc)
+		var nm := Label.new()
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.add_theme_font_size_override("font_size", 16)
+		nm.add_theme_color_override("font_color", Color("#f2e5c8") if has else Color("#9c8c74"))
+		nm.text = I18n.tr_text(String(r["name_key"])) if has else "?"
+		nm.custom_minimum_size = Vector2(96, 0)
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cell.add_child(nm)
+		end_relic_row.add_child(cell)
+	var missing := relics.size() - got
+	end_relic_lbl.text = I18n.tr_text("end.relics") % [got, relics.size()]
+	if missing > 0:
+		end_relic_lbl.text += "\n" + I18n.tr_text("end.relics_missing")
+	end_relic_lbl.visible = true
+	end_relic_row.visible = true
+	return missing

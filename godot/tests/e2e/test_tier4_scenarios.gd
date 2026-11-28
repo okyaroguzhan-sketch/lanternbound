@@ -218,14 +218,14 @@ func _t4_scen_03(h: Variant) -> void:
 	var en_journal_txt := ""
 	for sub in h.find_nodes_of_type(hud.get("modal_list"), "Label"):
 		en_journal_txt += (sub as Label).text + "\n"
-	h.assert_contains(en_journal_txt, "Dawn-Ember in Grandpa's hearth", "Journal shows EN ch1.moment.embers body")
+	h.assert_contains(en_journal_txt, "lantern at Grandpa's hearth", "Journal shows EN ch1.moment.embers body")
 	h.assert_true(h.tap_control(hud.get("btn_lang")), "Toggle lang EN -> TR in open Journal")
 	await h.step_frames(2)
 	h.assert_eq(String(hud.get("modal_title").get("text")), "Dede'nin Hatıra Defteri", "Journal title switches live to TR")
 	var tr_journal_txt := ""
 	for sub in h.find_nodes_of_type(hud.get("modal_list"), "Label"):
 		tr_journal_txt += (sub as Label).text + "\n"
-	h.assert_contains(tr_journal_txt, "Dede'nin ocağındaki Şafak Közü kıvılcımlandı", "Journal ch1.moment.embers body refreshes live to TR")
+	h.assert_contains(tr_journal_txt, "Dedenin ocağında fenerini yaktın", "Journal ch1.moment.embers body refreshes live to TR")
 	h.assert_true(h.tap_control(hud.get("modal_close")), "Close Journal")
 	# 3. Gameplay HUD + Battle + Storybook TR -> EN -> TR
 	h.assert_true(await h.enter_chapter_via_ui(0), "Enter Ch I for live TR/EN Battle & Storybook test")
@@ -248,7 +248,7 @@ func _t4_scen_03(h: Variant) -> void:
 	h.assert_true(h.tap_control(hud.get("btn_lang")), "Toggle lang EN -> TR mid-Storybook")
 	await h.step_frames(2)
 	h.assert_eq(String(sb.get("title_lbl").get("text")), "Zeytinlik Sisi Isındı", "Storybook title refreshes live to TR")
-	h.assert_contains(String(sb.get("text_lbl").get("text")), "Mühürlü pirinç fenerden", "Storybook body refreshes live to TR")
+	h.assert_contains(String(sb.get("text_lbl").get("text")), "Fenerinin ışığı sisi dağıttı", "Storybook body refreshes live to TR")
 
 func _t4_scen_04(h: Variant) -> void:
 	h.reset_clean_save({"prologue_seen": true, "current_chapter": 3, "completed_chapters": [0, 1, 2], "full_unlocked": false})

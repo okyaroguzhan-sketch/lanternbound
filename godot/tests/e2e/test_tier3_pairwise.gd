@@ -142,7 +142,7 @@ func _t3_pw_03(h: Variant) -> void:
 	h.assert_contains(tr_txt, "Keşfedilen An: 1/%d" % total_m, "TR Journal moment counter")
 	h.assert_contains(tr_txt, "Toplanan Işık: 0/%d" % total_l, "TR Journal light counter")
 	h.assert_contains(tr_txt, "KÖZÜ KARIŞTIR", "TR Journal discovered memory title")
-	h.assert_contains(tr_txt, "Şafak Közü kıvılcımlandı", "TR Journal discovered memory body")
+	h.assert_contains(tr_txt, "Dedenin ocağında fenerini yaktın", "TR Journal discovered memory body")
 	h.tap_control(hud.get("btn_lang"))
 	await h.step_frames(2)
 	h.assert_eq(String(hud.get("modal_title").get("text")), "Grandpa's Keepsake Journal", "Open Journal live-refreshes title to EN (F21)")
@@ -155,7 +155,7 @@ func _t3_pw_03(h: Variant) -> void:
 	h.assert_contains(full_txt, "Lights Collected: 0/%d" % total_l, "Open Journal live-refreshes light counter to EN (F21)")
 	h.assert_contains(full_txt, "Olive Grove Trail", "Open Journal live-refreshes chapter header to EN (F21)")
 	h.assert_contains(full_txt, "STIR THE EMBERS", "Open Journal live-refreshes memory label to EN (F21)")
-	h.assert_contains(full_txt, "Dawn-Ember in Grandpa's hearth", "Open Journal live-refreshes memory body to EN (F21)")
+	h.assert_contains(full_txt, "lantern at Grandpa's hearth", "Open Journal live-refreshes memory body to EN (F21)")
 	h.assert_contains(full_txt, "Undiscovered Memory", "Open Journal live-refreshes undiscovered placeholder to EN (F21)")
 
 func _t3_pw_04(h: Variant) -> void:
@@ -181,7 +181,7 @@ func _t3_pw_04(h: Variant) -> void:
 	h.assert_contains(String(grid.get_child(3).get("text")), "Dawn-Ember Accord", "Battle action 3 refreshes live to EN (F21)")
 	h.assert_contains(String(battle.get("intent_lbl").get("text")), "Preparing to Strike", "Battle intent refreshes live to EN (F21)")
 	h.assert_eq(String(battle.get("timing_btn").get("text")), "FOCUS LIGHT! (Space / Click)", "Battle timing button refreshes live to EN (F21)")
-	h.assert_contains(String(battle.get("log_lbl").get("text")), "Mist of Forgetting", "Battle log refreshes live to EN (F21)")
+	h.assert_contains(String(battle.get("log_lbl").get("text")), "Calm it with your lantern", "Battle log refreshes live to EN (F21)")
 
 func _t3_pw_05(h: Variant) -> void:
 	h.reset_clean_save({"prologue_seen": true, "lang": "tr"})

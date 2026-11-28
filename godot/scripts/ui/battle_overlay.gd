@@ -160,7 +160,7 @@ func _ready() -> void:
 	top_bar.add_child(hero_col)
 
 	var hero_title := Label.new()
-	hero_title.text = "✦ Defne & Poyraz"
+	hero_title.text = "✦ Eylül & Poyraz"
 	hero_title.add_theme_color_override("font_color", Color("#ffe4a8"))
 	hero_title.add_theme_font_size_override("font_size", 16)
 	hero_col.add_child(hero_title)

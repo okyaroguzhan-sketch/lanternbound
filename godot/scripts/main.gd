@@ -6,6 +6,9 @@ var world: ChapterWorld
 var hud: HudOverlay
 var battle: BattleOverlay
 var storybook: StorybookOverlay
+var interior: InteriorOverlay
+var _relic_hinted: Dictionary = {}
+var _relic_intro_shown := false
 
 var chapter: Dictionary
 var warmth: float = 100.0
@@ -123,10 +126,20 @@ func _ready() -> void:
 	storybook = StorybookOverlay.new()
 	add_child(storybook)
 
+	interior = InteriorOverlay.new()
+	add_child(interior)
+	interior.visibility_changed.connect(_sync_external_blocking)
+	interior.relic_found.connect(_on_relic_picked)
+	interior.closed.connect(func():
+		if world != null and world.defne != null:
+			world.defne.paused = _is_any_blocking_overlay_open()
+	)
+
 	world.collectible_picked.connect(_on_collectible_picked)
 	world.hazard_hit.connect(_on_hazard_hit)
 	world.encounter_triggered.connect(_on_encounter_triggered)
 	world.risk_shrine_claimed.connect(_on_risk_shrine_claimed)
+	world.relic_picked.connect(_on_relic_picked)
 
 	battle.battle_won.connect(_on_battle_won)
 	battle.visibility_changed.connect(_sync_external_blocking)
@@ -333,6 +346,8 @@ func _is_any_blocking_overlay_open() -> bool:
 		return true
 	if storybook != null and storybook.visible:
 		return true
+	if interior != null and interior.visible:
+		return true
 	if _is_respawning:
 		return true
 	if chapter_ended:
@@ -342,7 +357,7 @@ func _is_any_blocking_overlay_open() -> bool:
 func _sync_external_blocking() -> void:
 	if hud == null:
 		return
-	var ext := (battle != null and battle.visible) or (storybook != null and storybook.visible)
+	var ext := (battle != null and battle.visible) or (storybook != null and storybook.visible) or (interior != null and interior.visible)
 	hud.set_external_blocking(ext)
 
 func _on_modal_state_changed(is_open: bool) -> void:
@@ -508,7 +523,15 @@ func _setup_chapter(idx: int, in_title: bool, stage: int = 0) -> void:
 	current_stage = stage if stage > 0 else GameState.next_stage_for(safe_idx)
 	current_stage = clampi(current_stage, 1, GameState.stage_count_for(safe_idx))
 	ChaptersData.active_stage = current_stage
-	chapter = ChaptersData.get_stage(safe_idx, current_stage) if current_stage > 1 else all[safe_idx]
+	chapter = (ChaptersData.get_stage(safe_idx, current_stage) if current_stage > 1 else all[safe_idx]).duplicate(true)
+	# Grandpa's belongings sit on a few firefly spots (the firefly hides until the relic is taken); some are inside houses.
+	chapter["relics"] = RelicsData.relics_for(chapter)
+	chapter["houses"] = RelicsData.houses_for(chapter)
+	_relic_hinted.clear()
+	_relic_intro_shown = false
+	hud.set_relic_status(relic_found_count(), relic_total())
+	if interior != null and interior.visible:
+		interior.visible = false
 	warmth = 100.0
 	bond = 35.0
 	hit_cooldown = 0.0
@@ -1120,6 +1143,10 @@ func _reset_ch6_ritual(ritual_order: Array) -> void:
 func _on_interact() -> void:
 	if world.defne == null or world.defne.paused or chapter_ended or _is_respawning:
 		return
+	var house := _nearest_house()
+	if not house.is_empty() and _nearest_moment().is_empty():
+		_enter_house(house)
+		return
 	var m := _nearest_moment()
 	if not m.is_empty():
 		var cid := String(chapter["id"])
@@ -1471,6 +1498,7 @@ func _sneak_hint() -> void:
 func _process(delta: float) -> void:
 	_sea_hazard_warning()
 	_sneak_hint()
+	_relic_hints()
 	var frame_now_usec := Time.get_ticks_usec()
 	if _prev_tick_usec > 0 and _measure_frames_left > 0 and _measure_target_key != "":
 		var frame_ms := float(frame_now_usec - _prev_tick_usec) / 1000.0
@@ -1625,6 +1653,8 @@ func _process(delta: float) -> void:
 
 	var m := _nearest_moment()
 	var prompt := String(m["label_key"]) if not m.is_empty() else ""
+	if prompt == "" and not _nearest_house().is_empty():
+		prompt = "prompt.house"
 	if prompt == "" and not _nearest_choice().is_empty():
 		prompt = String(_nearest_choice().get("label_key", "prompt.choice"))
 	if prompt == "" and not _nearest_switch().is_empty():
@@ -1711,3 +1741,83 @@ func _process(delta: float) -> void:
 		elif end_warn_cd <= 0.0:
 			end_warn_cd = 4.0
 			hud.show_toast(I18n.tr_text("toast.encounterRequired" if not enc_ok else "toast.lanternRequired"))
+
+# ---------------------------------------------------------------------------
+# Grandpa's belongings (relics) and enterable houses
+# ---------------------------------------------------------------------------
+func _stage_key() -> String:
+	return RelicsData.stage_key(chapter)
+
+func relic_total() -> int:
+	return (chapter.get("relics", []) as Array).size()
+
+func relic_found_count() -> int:
+	var n := 0
+	for r in chapter.get("relics", []):
+		if GameState.has_relic(_stage_key(), String(r["id"])):
+			n += 1
+	return n
+
+func _relic_by_id(rid: String) -> Dictionary:
+	for r in chapter.get("relics", []):
+		if String(r["id"]) == rid:
+			return r
+	return {}
+
+func _on_relic_picked(rid: String) -> void:
+	var r := _relic_by_id(rid)
+	if r.is_empty() or not GameState.mark_relic(_stage_key(), rid):
+		return
+	Audio.play_chime()
+	GameState.haptic(40)
+	bond = minf(100.0, bond + 8.0)
+	warmth = minf(100.0, warmth + 10.0)
+	_sync_bond_aura(true)
+	if world != null and String(r.get("house", "")) != "":
+		world.set_house_searched(String(r["house"]))
+	hud.set_relic_status(relic_found_count(), relic_total())
+	hud.show_toast(I18n.tr_text("relic.found") % [I18n.tr_text(String(r["name_key"])), relic_found_count(), relic_total()])
+
+# Poyraz picks up a scent near an unfound belonging and tells the player where to look.
+func _relic_hints() -> void:
+	if world == null or world.defne == null or world.defne.paused or chapter_ended or chapter.is_empty():
+		return
+	var relics: Array = chapter.get("relics", [])
+	if relics.is_empty():
+		return
+	var px := world.defne.get_progress_x()
+	if not _relic_intro_shown and px > 3.0:
+		_relic_intro_shown = true
+		var left := relic_total() - relic_found_count()
+		if left > 0 and px < 20.0:
+			hud.show_toast(I18n.tr_text("relic.intro") % left)
+		return
+	for r in relics:
+		var rid := String(r["id"])
+		if _relic_hinted.has(rid) or GameState.has_relic(_stage_key(), rid) or String(r.get("house", "")) != "":
+			continue
+		if float(r["x"]) - px <= 10.0 and float(r["x"]) - px > -3.0:
+			_relic_hinted[rid] = true
+			hud.show_toast(I18n.tr_text(String(r["clue_key"])))
+			return
+
+func _nearest_house() -> Dictionary:
+	if world == null or world.defne == null:
+		return {}
+	var px := world.defne.get_progress_x()
+	for h in chapter.get("houses", []):
+		if absf(px - float(h["x"])) <= 1.4:
+			return h
+	return {}
+
+func _enter_house(h: Dictionary) -> void:
+	var relic: Dictionary = {}
+	for r in chapter.get("relics", []):
+		if String(r.get("house", "")) == String(h["id"]):
+			relic = r
+	var found := relic.is_empty() or GameState.has_relic(_stage_key(), String(relic.get("id", "")))
+	hud.release_all_inputs()
+	world.defne.paused = true
+	world.defne.velocity = Vector2.ZERO
+	Audio.play_page_turn()
+	interior.open(String(h.get("room", h["id"])), relic, found)
