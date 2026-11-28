@@ -237,7 +237,7 @@ func _test_f9_ledge_visual_collision_alignment(main: Node) -> void:
 								ledge_sprites.append(sub as Sprite2D)
 
 			_assert(ledge_cs != null, "F9.1 %s ledge x=%.1f h=%.2f has one-way CollisionShape2D" % [ch_id, wx, h_u])
-			_assert(ledge_sprites.size() == 1, "F9.2 %s ledge x=%.1f h=%.2f has exactly 1 %s Sprite2D (actual=%d)" % [ch_id, wx, h_u, tex_path.get_file(), ledge_sprites.size()])
+			_assert(ledge_sprites.size() == (0 if tex_path == "" else 1), "F9.2 %s ledge x=%.1f h=%.2f has exactly 1 %s Sprite2D (actual=%d)" % [ch_id, wx, h_u, tex_path.get_file(), ledge_sprites.size()])
 
 			if ledge_cs != null and ledge_sprites.size() == 1:
 				var body := ledge_cs.get_parent() as StaticBody2D

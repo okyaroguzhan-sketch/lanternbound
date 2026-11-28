@@ -73,10 +73,9 @@ static func get_all() -> Array[Dictionary]:
 			"required_moments": [],
 			"gaps": [
 				{"x_start": 36.0, "x_end": 41.5},
-				{"x_start": 92.0, "x_end": 99.0},
+				{"x_start": 92.0, "x_end": 98.0},
 				{"x_start": 178.0, "x_end": 185.0},
-				{"x_start": 202.0, "x_end": 209.5},
-				{"x_start": 256.0, "x_end": 263.0},
+				{"x_start": 256.0, "x_end": 262.0},
 			],
 			"checkpoints": [
 				{"id": "ch1_cp1", "x": 72.0},
@@ -95,8 +94,9 @@ static func get_all() -> Array[Dictionary]:
 				},
 			],
 			"risk_shrines": [
-				{"id": "shrine_ch1_1", "x": 95.5, "y": 3.15, "bounty": 3},
-				{"id": "shrine_ch1_2", "x": 205.5, "y": 3.40, "bounty": 4},
+				# Bounty altars sit where a brave double jump is needed.
+				{"id": "shrine_ch1_1", "x": 173.4, "y": 4.05, "bounty": 3},
+				{"id": "shrine_ch1_2", "x": 259.0, "y": 3.30, "bounty": 4},
 			],
 			"switches": [
 				{"id": "sw_ch1_1", "x": 139.0, "gate_x": 152.0, "clue_x": 130.0},
@@ -104,53 +104,53 @@ static func get_all() -> Array[Dictionary]:
 			"captions": [
 				{"at": 5.0, "text_key": "ch1.cap1"},
 				{"at": 75.0, "text_key": "ch1.cap2"},
+				{"at": 86.0, "text_key": "ch1.cap_dj"},
 				{"at": 162.0, "text_key": "ch1.cap3"},
 				{"at": 245.0, "text_key": "ch1.cap4"},
 			],
 			"moments": [
 				{"id": "ch1_embers", "at": 13.5, "label_key": "prompt.embers", "caption_key": "ch1.moment.embers", "kind": "embers", "radius": 2.8},
 				{"id": "ch1_bell", "at": 57.0, "label_key": "prompt.bell", "caption_key": "ch1.moment.bell", "kind": "bell", "radius": 2.8},
-				{"id": "ch1_secret", "at": 165.0, "label_key": "moment.ch1_secret.title", "caption_key": "moment.ch1_secret.text", "kind": "secret", "radius": 3.0},
+				# Grandpa's boyhood hideout in the old olive canopy: climb the wall, then the branch.
+				{"id": "ch1_secret", "at": 171.0, "label_key": "moment.ch1_secret.title", "caption_key": "moment.ch1_secret.text", "kind": "secret", "radius": 2.6, "min_h": 2.6},
 				{"id": "ch1_milestone", "at": 248.0, "label_key": "prompt.milestone", "caption_key": "ch1.moment.milestone", "kind": "milestone", "radius": 2.8},
 			],
 			"collectibles": [
 				{"id": "c1_f1", "x": 18.0, "y": 1.3, "kind": "firefly"},
 				{"id": "c1_d1", "x": 26.0, "y": 0.25, "kind": "digSpot"},
-				{"id": "c1_f2", "x": 31.0, "y": 2.15, "kind": "firefly"},
+				{"id": "c1_f2", "x": 31.0, "y": 2.6, "kind": "firefly"},
 				{"id": "c1_f3", "x": 38.75, "y": 1.4, "kind": "firefly"},
 				{"id": "c1_f4", "x": 65.5, "y": 1.4, "kind": "firefly"},
-				{"id": "c1_f5", "x": 90.5, "y": 2.2, "kind": "firefly"},
+				{"id": "c1_f5", "x": 95.0, "y": 2.9, "kind": "firefly"},
 				{"id": "c1_d2", "x": 103.5, "y": 0.25, "kind": "digSpot"},
 				{"id": "c1_f6", "x": 124.0, "y": 1.5, "kind": "firefly"},
-				{"id": "c1_f7", "x": 165.0, "y": 2.2, "kind": "firefly"},
-				{"id": "c1_f8", "x": 183.3, "y": 2.25, "kind": "firefly"},
-				{"id": "c1_f9", "x": 220.0, "y": 2.2, "kind": "firefly"},
-				{"id": "c1_f10", "x": 261.2, "y": 1.9, "kind": "firefly"},
+				{"id": "c1_f7", "x": 171.0, "y": 4.2, "kind": "firefly"},
+				{"id": "c1_f8", "x": 181.5, "y": 1.6, "kind": "firefly"},
+				{"id": "c1_f9", "x": 220.0, "y": 1.4, "kind": "firefly"},
+				{"id": "c1_f10", "x": 259.0, "y": 2.0, "kind": "firefly"},
 				{"id": "c1_f11", "x": 298.0, "y": 1.4, "kind": "firefly"},
 			],
 			"ledges": [
-				{"x": 31.0, "w": 3.6, "h": 1.45, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
+				# Low dry-stone wall: a natural step up to the firefly above it.
+				{"x": 31.0, "w": 6.19, "h": 1.10, "tex": "res://assets/ch1/stone_wall.png", "scale": 0.50},
+				# Ravine 1: one rickety bridge that crumbles (teaches "keep moving").
 				{"x": 38.75, "w": 4.2, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.42, "crumble": true},
-				{"x": 90.5, "w": 3.6, "h": 1.55, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
-				{"x": 95.5, "w": 4.2, "h": 0.10, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.42, "crumble": true},
-				{"x": 95.5, "w": 3.6, "h": 2.60, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
-				{"x": 135.0, "w": 3.6, "h": 1.35, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
+				# Olive-canopy hideout: wall step -> branches (invisible, inside the painted tree).
 				{"x": 165.0, "w": 6.19, "h": 1.50, "tex": "res://assets/ch1/stone_wall.png", "scale": 0.62},
-				{"x": 180.0, "w": 3.8, "h": 0.15, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.38, "crumble": true},
-				{"x": 183.3, "w": 3.6, "h": 1.40, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
-				{"x": 200.5, "w": 3.4, "h": 1.50, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.34, "floating": true},
-				{"x": 205.75, "w": 4.4, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.44, "crumble": true},
-				{"x": 205.5, "w": 3.6, "h": 2.85, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
-				{"x": 220.0, "w": 3.6, "h": 1.45, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
-				{"x": 258.0, "w": 3.6, "h": 0.20, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
-				{"x": 261.2, "w": 3.6, "h": 0.90, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
+				{"x": 169.6, "w": 3.4, "h": 3.20, "tex": "", "scale": 1.0},
+				{"x": 171.0, "w": 3.6, "h": 3.20, "tex": "", "scale": 1.0},
+				{"x": 173.4, "w": 3.0, "h": 3.50, "tex": "", "scale": 1.0},
+				# Ravine 3: a long crumbling bridge (a double jump saves you if it gives way).
+				{"x": 181.5, "w": 4.2, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.42, "crumble": true},
+				# Ravine 4: crumbling stepping bridge; bounty altar above needs a double jump.
+				{"x": 259.0, "w": 3.6, "h": 0.10, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
 			],
 			"hazards": [
 				{"id": "h1_b1", "x": 47.0, "kind": "bramble", "radius": 0.85},
 				{"id": "h1_p1", "x": 62.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 4.2, "patrol_speed": 2.1},
 				{"id": "h1_p2", "x": 122.0, "kind": "bramble_patrol", "radius": 0.85, "patrol_range": 4.0, "patrol_speed": 1.9},
-				{"id": "h1_p3", "x": 172.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 3.8, "patrol_speed": 2.3},
-				{"id": "h1_b2", "x": 194.0, "kind": "bramble", "radius": 0.85},
+				{"id": "h1_p3", "x": 191.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 3.0, "patrol_speed": 2.3},
+				{"id": "h1_b2", "x": 199.0, "kind": "bramble", "radius": 0.85},
 				{"id": "h1_p4", "x": 272.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 5.2, "patrol_speed": 2.5},
 			],
 			"encounters": [
@@ -206,24 +206,25 @@ static func get_all() -> Array[Dictionary]:
 				},
 			],
 			"props": [
-				# Foreground olive canopies (z >= 10): see-through when Defne walks behind them.
-				# The one at x=165 hides Grandpa's old pocket lantern (ch1_secret).
-				{"tex": "res://assets/ch1/olive_tree.png", "x": 78.0, "scale": 0.62, "z": 20, "tuck": -40},
-				{"tex": "res://assets/ch1/olive_tree.png", "x": 165.0, "scale": 0.66, "z": 20, "tuck": -40, "flip": true},
+				# Grandpa's house and hearth (start), one bell well, the canopy tree, a stone basin for the dry fountain,
+				# and the shepherd's hut at the end. No prop overlaps another big prop.
 				{"tex": "res://assets/ch1/stone_house.png", "x": 5.5, "scale": 0.72, "z": -5, "tuck": 24},
 				{"tex": "res://assets/ch1/campfire.png", "x": 13.5, "scale": 0.36, "z": -1, "tuck": 14},
 				{"tex": "res://assets/ch1/olive_tree.png", "x": 22.0, "scale": 0.56, "z": -4, "tuck": 26},
-				{"tex": "res://assets/ch1/cypress_tree.png", "x": 44.0, "scale": 0.62, "z": -6, "tuck": 24},
-				{"tex": "res://assets/ch1/olive_tree.png", "x": 50.0, "scale": 0.56, "z": -4, "tuck": 26, "flip": true},
+				{"tex": "res://assets/ch1/cypress_tree.png", "x": 46.0, "scale": 0.62, "z": -6, "tuck": 24},
 				{"tex": "res://assets/ch1/stone_well.png", "x": 57.0, "scale": 0.44, "z": -2, "tuck": 18},
-				{"tex": "res://assets/ch1/stone_well.png", "x": 214.0, "scale": 0.40, "z": -2, "tuck": 18},
-				{"tex": "res://assets/ch1/stone_house.png", "x": 79.0, "scale": 0.72, "z": -6, "tuck": 24, "flip": true},
-				{"tex": "res://assets/ch1/olive_tree.png", "x": 128.0, "scale": 0.56, "z": -4, "tuck": 26},
-				{"tex": "res://assets/ch1/cypress_tree.png", "x": 156.0, "scale": 0.62, "z": -5, "tuck": 24},
-				{"tex": "res://assets/ch1/olive_tree.png", "x": 216.0, "scale": 0.56, "z": -4, "tuck": 26},
+				{"tex": "res://assets/ch1/olive_tree.png", "x": 82.0, "scale": 0.58, "z": -4, "tuck": 26, "flip": true},
+				# See-through foreground canopy (z >= 10) after the double-jump ravine.
+				{"tex": "res://assets/ch1/olive_tree.png", "x": 106.0, "scale": 0.62, "z": 20, "tuck": -40},
+				{"tex": "res://assets/ch1/cypress_tree.png", "x": 146.0, "scale": 0.62, "z": -5, "tuck": 24},
+				# The great olive with Grandpa's hideout in its crown (Defne climbs into it).
+				{"tex": "res://assets/ch1/olive_tree.png", "x": 171.5, "scale": 0.86, "z": -3, "tuck": 30},
+				{"tex": "res://assets/ch1/shrine_altar.png", "x": 214.0, "scale": 0.36, "z": -2, "tuck": 16},
+				{"tex": "res://assets/ch1/olive_tree.png", "x": 232.0, "scale": 0.56, "z": -4, "tuck": 26},
 				{"tex": "res://assets/ch1/milestone.png", "x": 248.0, "scale": 0.32, "z": -1, "tuck": 14},
-				{"tex": "res://assets/ch1/cypress_tree.png", "x": 298.0, "scale": 0.62, "z": -5, "tuck": 24, "flip": true},
-				{"tex": "res://assets/ch1/campfire.png", "x": 312.0, "scale": 0.42, "z": -1, "tuck": 14},
+				{"tex": "res://assets/ch1/cypress_tree.png", "x": 300.0, "scale": 0.62, "z": -5, "tuck": 24, "flip": true},
+				# Shepherd's hut where Grandpa left the next note (stage end).
+				{"tex": "res://assets/ch1/stone_house.png", "x": 314.0, "scale": 0.58, "z": -5, "tuck": 22, "flip": true},
 			],
 		},
 		{

@@ -562,7 +562,8 @@ func _build_gameplay_hud() -> void:
 	_story_card_margin.add_child(sc_hbox)
 
 	story_card_icon = TextureRect.new()
-	story_card_icon.custom_minimum_size = Vector2(64, 64)
+	# Cards lead with a picture (story clue), text stays short.
+	story_card_icon.custom_minimum_size = Vector2(88, 88)
 	story_card_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	story_card_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	story_card_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2292,7 +2293,7 @@ func update_wind_gauge(altitude: float, mode: String) -> void:
 	elif altitude >= 0.34:
 		key = "hint.windMid"
 		col = Color("#f7b277")
-	wind_lbl.text = "🌬 %s" % I18n.tr_text(key)
+	wind_lbl.text = I18n.tr_text(key)
 	wind_lbl.add_theme_color_override("font_color", col)
 	if safe_root != null:
 		_layout_responsive_hud(_last_safe_w, _last_safe_h)
@@ -2547,6 +2548,16 @@ func show_end_banner(ch: Dictionary, stars: int = -1, end_stats: Dictionary = {}
 		var collect_str := "%s: %d/%d · %d/%d" % [I18n.tr_text("stars.criteria.collect"), l_got, l_tot, m_got, m_tot]
 		var ko_str := ("✓ " + I18n.tr_text("stars.criteria.nodown")) if ko_cnt == 0 else ("%s: %d" % [I18n.tr_text("stars.criteria.ko_count"), ko_cnt])
 		end_stats_lbl.text = "%s  ·  %s\n%s" % [clear_str, ko_str, collect_str]
+		# Decisions taken in this stage, in a word ("Your choice: ...").
+		for c in ch.get("choices", []):
+			if not (c is Dictionary):
+				continue
+			var opt := String(GameState.kind_choices.get(String(c.get("id", "")), ""))
+			if opt == "":
+				continue
+			var sum_key := String(c.get("title_key", "")).replace(".title", ".sum_" + opt)
+			if I18n.tr_text(sum_key) != sum_key:
+				end_stats_lbl.text += "\n%s: %s" % [I18n.tr_text("end.choice_label"), I18n.tr_text(sum_key)]
 		end_stats_lbl.visible = true
 
 	var next_idx := int(ch["index"]) + 1
@@ -2895,7 +2906,7 @@ func _render_campfire_upgrades() -> void:
 	var st_nm := Label.new()
 	st_nm.add_theme_font_size_override("font_size", 17)
 	st_nm.add_theme_color_override("font_color", Color("#ff9ebe") if storm_on else Color("#ffe7b8"))
-	st_nm.text = "⛈ %s" % I18n.tr_text("camp.storm.label")
+	st_nm.text = I18n.tr_text("camp.storm.label")
 	st_info.add_child(st_nm)
 
 	var st_desc := Label.new()
@@ -3114,7 +3125,7 @@ func _render_credits() -> void:
 	var team_hdr := Label.new()
 	team_hdr.add_theme_font_size_override("font_size", 17)
 	team_hdr.add_theme_color_override("font_color", Color("#ffd875"))
-	team_hdr.text = "🏮 " + I18n.tr_text("credits.teamHeader")
+	team_hdr.text = "✦ " + I18n.tr_text("credits.teamHeader")
 	modal_list.add_child(team_hdr)
 
 	var team_body := Label.new()
@@ -3130,7 +3141,7 @@ func _render_credits() -> void:
 	var mus_hdr := Label.new()
 	mus_hdr.add_theme_font_size_override("font_size", 17)
 	mus_hdr.add_theme_color_override("font_color", Color("#ffd875"))
-	mus_hdr.text = "🎵 " + I18n.tr_text("credits.musicHeader")
+	mus_hdr.text = "✦ " + I18n.tr_text("credits.musicHeader")
 	modal_list.add_child(mus_hdr)
 
 	var entries := [
@@ -3222,7 +3233,7 @@ func _render_journal() -> void:
 				ml.add_theme_font_size_override("font_size", 16)
 				if found:
 					ml.add_theme_color_override("font_color", Color("#f2e6cf"))
-					ml.text = "  🏮 %s — %s" % [I18n.tr_text(String(m["label_key"])), I18n.tr_text(String(m["caption_key"]))]
+					ml.text = "  ✦ %s — %s" % [I18n.tr_text(String(m["label_key"])), I18n.tr_text(String(m["caption_key"]))]
 				else:
 					ml.add_theme_color_override("font_color", Color("#b8ad99"))
 					ml.text = "  ○ %s" % I18n.tr_text("menu.undiscovered")

@@ -170,7 +170,7 @@ static func _zeytinlik_chase() -> Dictionary:
 		"title_key": "ch1s3.title",
 		"subtitle_key": "ch1s3.subtitle",
 		"mission_key": "ch1s3.mission",
-		"end_caption_key": "ch1.end",
+		"end_caption_key": "ch1s3.end",
 		"length": 236.0,
 		"bg_tint": Color("#f0c8b0"),
 		"sky_top": Color("#3a2a4e"),

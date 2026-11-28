@@ -160,7 +160,7 @@ func _ready() -> void:
 	top_bar.add_child(hero_col)
 
 	var hero_title := Label.new()
-	hero_title.text = "🏮 Defne & Poyraz"
+	hero_title.text = "✦ Defne & Poyraz"
 	hero_title.add_theme_color_override("font_color", Color("#ffe4a8"))
 	hero_title.add_theme_font_size_override("font_size", 16)
 	hero_col.add_child(hero_title)
@@ -676,7 +676,7 @@ func _refresh_lock_row() -> void:
 		var badge := Label.new()
 		badge.add_theme_font_size_override("font_size", 16)
 		badge.add_theme_color_override("font_color", Color("#ffe49a") if l_kind == "beam" else Color("#9cf0ff"))
-		badge.text = "🔒🏮" if l_kind == "beam" else "🔒🐾"
+		badge.text = "✕ ✦" if l_kind == "beam" else "✕ ●"
 		lock_row.add_child(badge)
 
 func _spawn_locks_for_intent(intent_str: String) -> void:
@@ -816,19 +816,19 @@ func _resolve_mechanic(enc: Dictionary) -> String:
 func _mechanic_badge_text(mech: String) -> String:
 	match mech:
 		"mist":
-			return _tr_or("battle.mech.mist", "🌫 Sis Örtüsü", "🌫 Mist Veil")
+			return _tr_or("battle.mech.mist", "Sis Örtüsü", "Mist Veil")
 		"armor_regen":
-			return "🛡 " + _tr_or("battle.mech.armor_regen", "Zırh Yenileme", "Armor Regen")
+			return "◆ " + _tr_or("battle.mech.armor_regen", "Zırh Yenileme", "Armor Regen")
 		"accel_bar":
 			return "⚡ " + _tr_or("battle.mech.accel_bar", "Hızlanan Çubuk", "Accelerating Bar")
 		"double_strike":
 			return "⚔ " + _tr_or("battle.mech.double_strike", "Çift Darbe", "Double Strike")
 		"echo_mimic":
-			return _tr_or("battle.mech.echo_mimic", "🔮 Yankı Taklidi", "🔮 Echo Mimic")
+			return _tr_or("battle.mech.echo_mimic", "Yankı Taklidi", "Echo Mimic")
 		"phase2_enrage":
 			if _phase2_triggered:
 				return _tr_or("battle.mech.phase2", "2. Faz Öfkesi!", "Phase 2 Enrage!")
-			return _tr_or("battle.mech.phase2_idle", "🌑 Çift Fazlı Gölge", "🌑 Twin-Phase Shadow")
+			return _tr_or("battle.mech.phase2_idle", "Çift Fazlı Gölge", "Twin-Phase Shadow")
 		_:
 			return _tr_or("battle.mech.skirmish", "✦ Ara Çatışma", "✦ Skirmish")
 
@@ -941,6 +941,29 @@ func _on_visibility_changed() -> void:
 	else:
 		_fit_card_to_viewport()
 
+# The encounter opens out of a rolling bank of mist (the Mist of Forgetting gathering
+# into a spirit), then the mist thins away. Purely visual; input is never blocked.
+var _mist_veil: TextureRect = null
+
+func _play_mist_veil() -> void:
+	if _mist_veil == null or not is_instance_valid(_mist_veil):
+		_mist_veil = TextureRect.new()
+		_mist_veil.name = "MistVeil"
+		_mist_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mist_veil.texture = load("res://assets/shared/cloud_painted.png")
+		_mist_veil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_mist_veil.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_mist_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(_mist_veil)
+	move_child(_mist_veil, get_child_count() - 1)
+	_mist_veil.modulate = Color(0.62, 0.66, 0.86, 0.95)
+	_mist_veil.scale = Vector2(1.0, 1.0)
+	_mist_veil.visible = true
+	var tw := _mist_veil.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_mist_veil, "modulate:a", 0.0, 0.9).set_delay(0.15).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func(): if is_instance_valid(_mist_veil): _mist_veil.visible = false)
+
 func start_encounter(enc: Dictionary, warmth: float, bond: float, bg_path: String = "res://assets/ch1/bg_aegean_panorama.png", is_retry: bool = false) -> void:
 	for act in ["move_left", "move_right", "move_up", "move_down", "jump", "interact", "whistle"]:
 		if InputMap.has_action(act) and Input.is_action_pressed(act):
@@ -1024,7 +1047,7 @@ func start_encounter(enc: Dictionary, warmth: float, bond: float, bg_path: Strin
 		arena_bg.texture = _load_tex(bg_path)
 
 	_reset_actor_poses()
-	badge_lbl.text = "🏮 %s · %d" % [I18n.tr_text("battle.title"), turn]
+	badge_lbl.text = "✦ %s · %d" % [I18n.tr_text("battle.title"), turn]
 	spirit_name_lbl.text = I18n.tr_text(String(enc.get("name_key", "spirit.ch1.name")))
 	var sp_path := String(enc.get("sprite", "res://assets/spirits/spirit_mist.png"))
 	spirit_img.texture = _load_tex(sp_path)
@@ -1061,6 +1084,8 @@ func start_encounter(enc: Dictionary, warmth: float, bond: float, bg_path: Strin
 	_sync_ui(true)
 	_spawn_locks_for_intent(next_intent)
 	visible = true
+	if not is_retry:
+		_play_mist_veil()
 	_fit_card_to_viewport()
 	call_deferred("_fit_card_to_viewport")
 	_grab_battle_default_focus()
@@ -1523,7 +1548,7 @@ func _execute_player_turn(mult: float, rating_tag: String) -> void:
 			enemy_shield_fx.visible = true
 			enemy_shield_fx.modulate = Color(1, 1, 1, 1.0)
 			Audio.play_shield()
-			_spawn_floating_text(ENEMY_BASE_POS + Vector2(0, -68), _tr_or("battle.mech.echo_trigger", "YANKI! +5 🛡", "ECHO! +5 🛡"), Color("#d6a8ff"), 18)
+			_spawn_floating_text(ENEMY_BASE_POS + Vector2(0, -68), _tr_or("battle.mech.echo_trigger", "YANKI! +5 ◆", "ECHO! +5 ◆"), Color("#d6a8ff"), 18)
 			_sync_ui()
 		else:
 			_echo_empowered = false
@@ -1643,7 +1668,7 @@ func _execute_enemy_turn(weaken: bool, guard: bool, guard_mult: float, seq: int)
 		var tw_es := _make_tracked_tween()
 		tw_es.tween_property(enemy_shield_fx, "modulate:a", 1.0, 0.24)
 		Audio.play_shield()
-		_spawn_floating_text(ENEMY_BASE_POS + Vector2(0, -68), "+%d 🛡" % _shield_power, Color("#9be4ff"), 20)
+		_spawn_floating_text(ENEMY_BASE_POS + Vector2(0, -68), "+%d ◆" % _shield_power, Color("#9be4ff"), 20)
 		if _active_mechanic == "mist":
 			_mist_speed_mult = 1.08
 		_log_mode = "shield"
@@ -1684,17 +1709,17 @@ func _execute_enemy_turn(weaken: bool, guard: bool, guard_mult: float, seq: int)
 		enemy_shield_fx.visible = true
 		enemy_shield_fx.modulate = Color(1, 1, 1, 1.0)
 		Audio.play_shield()
-		_spawn_floating_text(ENEMY_BASE_POS + Vector2(0, -68), "+%d 🛡" % regen, Color("#7ee8ff"), 18)
+		_spawn_floating_text(ENEMY_BASE_POS + Vector2(0, -68), "+%d ◆" % regen, Color("#7ee8ff"), 18)
 		_log_mode = "mech"
 		_last_mech_key = "battle.mech.armor_regen"
-		log_lbl.text = _tr_or("battle.mech.armor_regen", "Anafor zırhını yeniledi! (+%d 🛡)" % regen, "Whirlpool regenerated armor! (+%d 🛡)" % regen)
+		log_lbl.text = _tr_or("battle.mech.armor_regen", "Anafor zırhını yeniledi! (+%d ◆)" % regen, "Whirlpool regenerated armor! (+%d ◆)" % regen)
 
 	hero_shield_fx.visible = false
 	hero_shield_fx.modulate = Color.WHITE
 	turn += 1
 	next_intent = _choose_next_intent(turn, false)
 	_spawn_locks_for_intent(next_intent)
-	badge_lbl.text = "🏮 %s · %d" % [I18n.tr_text("battle.title"), turn]
+	badge_lbl.text = "✦ %s · %d" % [I18n.tr_text("battle.title"), turn]
 	_sync_ui()
 
 	if player_hp <= 0:
@@ -2023,19 +2048,19 @@ func _sync_ui(snap_trail: bool = false) -> void:
 	enemy_hp_bar.value = enemy_hp
 	if snap_trail:
 		enemy_hp_trail.value = enemy_hp
-	enemy_hp_lbl.text = "%d%s / %d" % [enemy_hp, (" (+%d 🛡)" % enemy_shield if enemy_shield > 0 else ""), enemy_max_hp]
+	enemy_hp_lbl.text = "%d%s / %d" % [enemy_hp, (" (+%d ◆)" % enemy_shield if enemy_shield > 0 else ""), enemy_max_hp]
 	intent_lbl.text = "⚡ %s" % I18n.tr_text(_intent_key(next_intent))
 
 	var orbs := ""
 	for i in range(3):
-		orbs += "🐾 " if i < bond_charges else "○ "
+		orbs += "● " if i < bond_charges else "○ "
 	bond_lbl.text = "%s: %s" % [I18n.tr_text("action.whistle"), orbs]
 	btn_combo.disabled = bond_charges < 3
 
 func _on_language_changed(_lang: String) -> void:
 	if not visible:
 		return
-	badge_lbl.text = "🏮 %s · %d" % [I18n.tr_text("battle.title"), turn]
+	badge_lbl.text = "✦ %s · %d" % [I18n.tr_text("battle.title"), turn]
 	spirit_name_lbl.text = I18n.tr_text(String(encounter.get("name_key", "spirit.ch1.name")))
 	for b in actions_grid.get_children():
 		if b is Button and b.has_meta("title_key"):

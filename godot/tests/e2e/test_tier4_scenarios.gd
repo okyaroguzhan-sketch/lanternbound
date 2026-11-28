@@ -459,7 +459,7 @@ func _t4_scen_07(h: Variant) -> void:
 			h.get_defne().set("position", Vector2(float(col["x"]) * 64.0, col_y + 30.0))
 			await h.step_physics(0.25)
 	for mom in ch0.get("moments", []):
-		h.place_defne_at_world_x(float(mom["at"]))
+		h.place_defne_for_moment(mom)
 		await h.tap_action("interact", 2)
 		await h.dismiss_storybook_if_open()
 	h.assert_true(bool(gs.call("has_light", "zeytinlik", "c1_d1")), "Ch I digSpot c1_d1 collected (F2)")

@@ -1022,3 +1022,17 @@ func get_knockout_label(hud: Node = null) -> Node:
 func get_end_stars_box(hud: Node = null) -> Node:
 	var h_node: Node = hud if hud != null else get_hud()
 	return find_ui_node(h_node, ["end_stars_lbl", "end_stats_lbl"], ["endstarslbl", "end_stars_lbl"])
+
+
+# Some memories sit high up (e.g. ch1_secret in the olive canopy, "min_h"): put Defne there.
+func place_defne_for_moment(mom: Dictionary) -> void:
+	var mx := float(mom.get("at", 0.0))
+	place_defne_at_world_x(mx)
+	if mom.has("min_h"):
+		var defne := get_defne()
+		if defne != null:
+			var cd := get_chapters_data()
+			var ch_id := String((get_world().get("chapter") as Dictionary).get("id", "zeytinlik"))
+			var gy := float(cd.call("ground_pixel_y", ch_id, mx))
+			defne.set("position", Vector2(mx * 64.0, gy - (float(mom["min_h"]) + 0.6) * 64.0))
+			defne.set("velocity", Vector2.ZERO)

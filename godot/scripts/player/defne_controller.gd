@@ -2,12 +2,17 @@ class_name DefneController
 extends CharacterBody2D
 
 signal jumped
+signal double_jumped
 signal footstep
 signal oar_pulled
 signal oar_stroke(combo: int)
 
 const SPEED := 270.0
 const JUMP_VELOCITY := -620.0
+# Second jump in mid-air (Poyraz gives Defne a boost). Slightly weaker than the ground jump.
+const DOUBLE_JUMP_VELOCITY := -560.0
+var double_jump_enabled: bool = true
+var air_jumps_left: int = 1
 const GRAVITY := 1420.0
 const HIP_Y := -75.0
 const TORSO_BASE_Y := -75.0
@@ -277,6 +282,10 @@ func _update_aura_visual() -> void:
 		_aura_halo.scale = Vector2(1.9 * pulse, 1.9 * pulse)
 		_aura_halo.modulate = Color("#ffd970", 0.30 + sin(anim_time * 4.4) * 0.08)
 
+# A press just before touching down should be a buffered ground jump, not the air jump.
+func _about_to_land() -> bool:
+	return velocity.y > 0.0 and test_move(global_transform, Vector2(0.0, 34.0))
+
 func _physics_process(delta: float) -> void:
 	if hit_stop_frozen:
 		if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
@@ -385,8 +394,10 @@ func _physics_process(delta: float) -> void:
 		coyote_timer = maxf(0.0, coyote_timer - delta)
 	else:
 		coyote_timer = 0.15
+		air_jumps_left = 1
 
-	if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up"):
+	var jump_pressed_now := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up")
+	if jump_pressed_now:
 		jump_buffer_timer = 0.15
 	else:
 		jump_buffer_timer = maxf(0.0, jump_buffer_timer - delta)
@@ -406,6 +417,13 @@ func _physics_process(delta: float) -> void:
 		coyote_timer = 0.0
 		jump_buffer_timer = 0.0
 		emit_signal("jumped")
+	elif jump_pressed_now and double_jump_enabled and air_jumps_left > 0 and not is_on_floor() and coyote_timer <= 0.0 and not _about_to_land():
+		air_jumps_left -= 1
+		velocity.y = DOUBLE_JUMP_VELOCITY
+		if absf(dir) > 0.1:
+			velocity.x = dir * maxf(absf(velocity.x), 260.0 * speed_mult)
+		jump_buffer_timer = 0.0
+		emit_signal("double_jumped")
 
 	move_and_slide()
 	position.x = clampf(position.x, 24.0, max_px)

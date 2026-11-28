@@ -35,8 +35,26 @@ static func _font(file: String) -> Font:
 	var f: Font = null
 	if ResourceLoader.exists(FONT_DIR + file):
 		f = load(FONT_DIR + file)
+	# Stars, check marks and page dots are not in Alegreya/Caveat: fall back to a tiny symbols font.
+	if f != null and file != SYMBOLS_FONT:
+		var sym := _font(SYMBOLS_FONT)
+		if sym != null and not f.fallbacks.has(sym):
+			var fb := f.fallbacks.duplicate()
+			fb.append(sym)
+			f.fallbacks = fb
 	_cache[key] = f
 	return f
+
+const SYMBOLS_FONT := "LB_Symbols.ttf"
+
+# Engine default font (labels without an override) also gets the symbols fallback.
+static func install_symbol_fallback() -> void:
+	var sym := _font(SYMBOLS_FONT)
+	var df := ThemeDB.fallback_font
+	if sym != null and df != null and not df.fallbacks.has(sym):
+		var fb := df.fallbacks.duplicate()
+		fb.append(sym)
+		df.fallbacks = fb
 
 static func font_display() -> Font:
 	return _font("Alegreya-ExtraBold.ttf")

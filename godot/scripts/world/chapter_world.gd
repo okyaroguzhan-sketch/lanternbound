@@ -86,6 +86,9 @@ var _patrols_ticked_frame: int = -1
 
 var canvas_mod: CanvasModulate
 var lantern_ledges: Array = []
+# Short camera "look" at a point (e.g. the gate a switch opened), then back to Defne.
+var _cam_focus_x: float = 0.0
+var _cam_focus_t: float = 0.0
 var _chase_root: Node2D = null
 var shake_timer: float = 0.0
 var hit_stop_timer: float = 0.0
@@ -485,6 +488,9 @@ func load_chapter(ch: Dictionary) -> void:
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = false
 	camera.limit_bottom = 860
+	# Never show past the painted world: the terrain ribbon starts at x = -10 units.
+	camera.limit_left = int(-9.0 * ChaptersData.WORLD_SCALE)
+	camera.limit_right = int((length_u + 15.0) * ChaptersData.WORLD_SCALE)
 	var init_cam_y := (ChaptersData.GROUND_BASE_Y - 10.0 + defne.boat_hop_y) if mode == "boat" else defne.position.y
 	camera.position = Vector2(defne.position.x + 130.0 * defne.facing, init_cam_y - 120.0)
 	add_child(camera)
@@ -753,6 +759,53 @@ func _compute_solid_segments(start_x: float, end_x: float, gaps: Array) -> Array
 		segs.append(Vector2(cur, end_x))
 	return segs
 
+# Gaps used to show the sky straight through the ground. Give every gap a dark earthen
+# ravine: shadowed walls that fade into a deep, misty bottom.
+func _build_ravines(ch_id: String, gaps: Array, shader_mode: String) -> void:
+	var deep := Color("#120b07")
+	if shader_mode == "storm_stone":
+		deep = Color("#0c1018")
+	elif shader_mode == "cobble":
+		deep = Color("#121018")
+	for g in gaps:
+		if not (g is Dictionary):
+			continue
+		var xa := float(g["x_start"]) * ChaptersData.WORLD_SCALE
+		var xb := float(g["x_end"]) * ChaptersData.WORLD_SCALE
+		var ya := ChaptersData.ground_pixel_y(ch_id, float(g["x_start"]))
+		var yb := ChaptersData.ground_pixel_y(ch_id, float(g["x_end"]))
+		var lip := minf(ya, yb) + 18.0
+		var root := Node2D.new()
+		root.z_index = 0
+		add_child(root)
+		# Soft shadow band right under the lip, then solid darkness below.
+		var band := Polygon2D.new()
+		band.polygon = PackedVector2Array([Vector2(xa, lip), Vector2(xb, lip), Vector2(xb, lip + 70.0), Vector2(xa, lip + 70.0)])
+		band.vertex_colors = PackedColorArray([Color(deep, 0.35), Color(deep, 0.35), Color(deep, 0.95), Color(deep, 0.95)])
+		root.add_child(band)
+		var fill := Polygon2D.new()
+		fill.polygon = PackedVector2Array([Vector2(xa, lip + 69.0), Vector2(xb, lip + 69.0), Vector2(xb, 1400.0), Vector2(xa, 1400.0)])
+		fill.color = deep
+		root.add_child(fill)
+		# Earthen side walls (slightly lighter) so the ravine reads as cut into the hill.
+		var wall_c := deep.lightened(0.18)
+		for side in [0, 1]:
+			var wx := xa if side == 0 else xb
+			var dirx := 1.0 if side == 0 else -1.0
+			var wall := Polygon2D.new()
+			var wy := ya if side == 0 else yb
+			wall.polygon = PackedVector2Array([
+				Vector2(wx, wy + 10.0), Vector2(wx + dirx * 26.0, wy + 60.0),
+				Vector2(wx + dirx * 18.0, 1400.0), Vector2(wx, 1400.0)])
+			wall.color = wall_c
+			root.add_child(wall)
+		# Faint mist pooling at the bottom.
+		var mist := Polygon2D.new()
+		var my := lip + 150.0
+		mist.polygon = PackedVector2Array([Vector2(xa, my), Vector2(xb, my), Vector2(xb, my + 60.0), Vector2(xa, my + 60.0)])
+		mist.vertex_colors = PackedColorArray([Color("#8fa0c8", 0.0), Color("#8fa0c8", 0.0), Color("#8fa0c8", 0.22), Color("#8fa0c8", 0.22)])
+		root.add_child(mist)
+
 func _build_terrain_ribbon(ch: Dictionary) -> void:
 	var ch_id := String(ch["id"])
 	var mode := String(ch.get("mode", "walk"))
@@ -769,6 +822,8 @@ func _build_terrain_ribbon(ch: Dictionary) -> void:
 	var end_x := length_u + 16.0
 	var start_px := start_x * ChaptersData.WORLD_SCALE
 	var segments := _compute_solid_segments(start_x, end_x, ch.get("gaps", []))
+	if mode != "train":
+		_build_ravines(ch_id, ch.get("gaps", []), shader_mode)
 
 	var earth_base := Color("#24160d")
 	if shader_mode == "ochre":
@@ -997,7 +1052,8 @@ func _build_ledge(ch_id: String, ledge: Dictionary) -> void:
 	var h_u := float(ledge["h"])
 	var sc := float(ledge.get("scale", 0.62))
 	var tex_path := String(ledge.get("tex", "res://assets/ch1/stone_wall.png"))
-	var tex: Texture2D = load(tex_path)
+	# tex "" = invisible ledge (e.g. a branch inside a painted tree canopy).
+	var tex: Texture2D = load(tex_path) if tex_path != "" else null
 	var vis_w := float(tex.get_width()) * sc if tex != null else float(ledge.get("w", 4.2)) * ChaptersData.WORLD_SCALE
 	var vis_h := float(tex.get_height()) * sc if tex != null else 160.0
 	var is_crumble := bool(ledge.get("crumble", false))
@@ -1022,6 +1078,7 @@ func _build_ledge(ch_id: String, ledge: Dictionary) -> void:
 		body.add_child(sp)
 
 	var ledge_rim := Line2D.new()
+	ledge_rim.visible = tex_path != ""
 	ledge_rim.name = "LedgeRimLine"
 	ledge_rim.points = PackedVector2Array([Vector2(-vis_w * 0.48, -10.0), Vector2(vis_w * 0.48, -10.0)])
 	ledge_rim.width = 2.5 if (ch_id == "fenerburnu" or ch_id == "taskasaba") else 1.8
@@ -1675,6 +1732,9 @@ func activate_switch(id: String) -> void:
 			tw.tween_property(g_vis, "modulate:a", 0.15, 0.55)
 		if is_inside_tree() and is_instance_valid(g["body"]):
 			_spawn_one_shot_burst((g["body"] as Node2D).position, Color("#ffd86b"), 20)
+			# Show the player what the stone key did: glance at the opening gate.
+			_cam_focus_x = (g["body"] as Node2D).position.x
+			_cam_focus_t = 1.6
 
 func is_gate_blocking(wx: float) -> bool:
 	for gid in gate_nodes:
@@ -3123,7 +3183,12 @@ func _process(delta: float) -> void:
 
 	var cam_anchor_y := (ChaptersData.GROUND_BASE_Y - 10.0 + defne.boat_hop_y) if String(chapter.get("mode", "")) == "boat" else defne.position.y
 	var target_cam := Vector2(defne.position.x + 130.0 * defne.facing, cam_anchor_y - 120.0)
-	var cam_alpha := 1.0 - exp(-6.5 * delta)
+	var cam_rate := 6.5
+	if _cam_focus_t > 0.0:
+		_cam_focus_t -= delta
+		target_cam.x = _cam_focus_x
+		cam_rate = 3.2
+	var cam_alpha := 1.0 - exp(-cam_rate * delta)
 	camera.position = camera.position.lerp(target_cam, cam_alpha)
 	var defne_wx := defne.position.x / ChaptersData.WORLD_SCALE
 	var zone_zoom := 1.0
@@ -3280,6 +3345,29 @@ func _update_lantern_ledges() -> void:
 			if sh != null and is_instance_valid(sh):
 				sh.set_deferred("disabled", not solid)
 
+# Golden paw-print burst under Defne when Poyraz boosts her second jump.
+func spawn_boost_puff(at: Vector2) -> void:
+	var p := CPUParticles2D.new()
+	p.one_shot = true
+	p.emitting = true
+	p.amount = 14
+	p.lifetime = 0.55
+	p.explosiveness = 0.9
+	p.position = at + Vector2(0, 30)
+	p.direction = Vector2(0, 1)
+	p.spread = 70.0
+	p.initial_velocity_min = 60.0
+	p.initial_velocity_max = 140.0
+	p.gravity = Vector2(0, 120)
+	p.scale_amount_min = 3.0
+	p.scale_amount_max = 6.0
+	p.color = Color("#ffd27a", 0.9)
+	p.z_index = 12
+	add_child(p)
+	var tw := create_tween()
+	tw.tween_interval(1.0)
+	tw.tween_callback(p.queue_free)
+
 func set_chase_x(cx: float) -> void:
 	if _chase_root == null or not is_instance_valid(_chase_root):
 		_chase_root = Node2D.new()
@@ -3331,6 +3419,43 @@ func _cloud_tint_for(ch: Dictionary) -> Color:
 			return Color(1.0, 0.96, 0.90, 0.65)
 
 # Eyes-closed phase of a sneakable shadow (deterministic from world time).
+# Choice consequences made visible: a calmed shadow is smaller and paler; an ember keeps
+# glowing where it was left.
+func calm_encounter(eid: String) -> void:
+	if sneak_encounters.has(eid):
+		var cfg: Dictionary = sneak_encounters[eid]
+		var sp_v: Variant = cfg["sprite"]
+		if is_instance_valid(sp_v):
+			var sp := sp_v as Sprite2D
+			sp.scale *= 0.82
+			var b: Color = cfg["base"]
+			cfg["base"] = Color(b.r * 0.9 + 0.1, b.g * 0.9 + 0.08, b.b * 0.9, b.a * 0.8)
+
+func leave_ember_at(wx: float) -> void:
+	var gy := ChaptersData.ground_pixel_y(String(chapter.get("id", "")), wx)
+	var em := CPUParticles2D.new()
+	em.amount = 16
+	em.lifetime = 1.6
+	em.position = Vector2(wx * ChaptersData.WORLD_SCALE, gy - 48.0)
+	em.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	em.emission_sphere_radius = 10.0
+	em.gravity = Vector2(6, -60)
+	em.scale_amount_min = 2.5
+	em.scale_amount_max = 5.0
+	em.color = Color("#ffb347", 0.9)
+	em.z_index = 3
+	add_child(em)
+	var glow := Sprite2D.new()
+	glow.texture = _light_tex
+	var gm := CanvasItemMaterial.new()
+	gm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = gm
+	glow.position = em.position
+	glow.scale = Vector2(0.9, 0.9)
+	glow.modulate = Color("#ffb347", 0.55)
+	glow.z_index = 2
+	add_child(glow)
+
 func set_sneak_open(eid: String, open_t: float) -> void:
 	if sneak_encounters.has(eid):
 		var cfg: Dictionary = sneak_encounters[eid]

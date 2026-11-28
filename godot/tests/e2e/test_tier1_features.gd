@@ -254,7 +254,7 @@ func _t1_prol_01(h: Variant) -> void:
 	var slides: Array = sb.get("slides")
 	h.assert_eq(slides.size(), 3, "Prologue should contain 3 short slides (incl. Grandpa's note) so play starts fast")
 	if slides.size() > 0:
-		h.assert_eq(String(slides[0].get("id", "")), "prologue_1", "First prologue slide id")
+		h.assert_eq(String(slides[0].get("id", "")), "prologue_2", "First prologue slide id (hands + lantern close-up)")
 
 func _t1_prol_02(h: Variant) -> void:
 	h.reset_clean_save({"prologue_seen": false})

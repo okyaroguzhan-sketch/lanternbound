@@ -93,6 +93,7 @@ func _apply_mobile_ui_scale() -> void:
 		win.content_scale_factor = f
 
 func _ready() -> void:
+	LBStyle.install_symbol_fallback()
 	_apply_mobile_ui_scale()
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(_apply_mobile_ui_scale)
@@ -553,6 +554,18 @@ func _setup_chapter(idx: int, in_title: bool, stage: int = 0) -> void:
 		_onboard_jumped = true
 		_check_onboarding_done()
 	)
+	if world.defne.has_signal("double_jumped"):
+		world.defne.double_jumped.connect(func():
+			Audio.play_jump()
+			GameState.haptic(30)
+			if world.has_method("spawn_boost_puff"):
+				world.spawn_boost_puff(world.defne.position)
+			if world.poyraz != null and world.poyraz.visible:
+				world.poyraz.bark()
+			if not _double_jump_tip_shown:
+				_double_jump_tip_shown = true
+				hud.show_toast(I18n.tr_text("toast.double_jump"))
+		)
 	world.defne.footstep.connect(func(): Audio.play_footstep())
 	world.defne.paused = in_title
 	_sync_bond_aura(false)
@@ -650,7 +663,8 @@ func _on_start_pressed() -> void:
 func _show_prologue(cb: Callable = Callable()) -> void:
 	var slides: Array[Dictionary] = [
 		# Three short beats so the player is walking within ~15 s: the story, the note, the road.
-		{"id": "prologue_1", "title_key": "prologue.1.title", "text_key": "prologue.short.1"},
+		# Opening beat: the close-up of Grandpa's hands and the lantern (owner's choice, 28.11).
+		{"id": "prologue_2", "title_key": "prologue.1.title", "text_key": "prologue.short.1"},
 		{"id": "prologue_note", "title_key": "prologue.3.title", "text_key": "prologue.3.text", "letter": true},
 		{"id": "prologue_4", "title_key": "prologue.5.title", "text_key": "prologue.short.3"},
 	]
@@ -917,6 +931,10 @@ func _on_encounter_triggered(enc: Dictionary) -> void:
 
 func _on_battle_won(enc: Dictionary, remaining_warmth: int) -> void:
 	var eid := String(enc["id"])
+	# The spirit's mist scatters where it stood: the path visibly clears.
+	if world != null and world.has_method("_spawn_one_shot_burst") and enc.has("x"):
+		var ex := float(enc["x"])
+		world._spawn_one_shot_burst(Vector2(ex * ChaptersData.WORLD_SCALE, ChaptersData.ground_pixel_y(String(chapter["id"]), ex) - 90.0), Color("#c4cde8"), 30)
 	if not defeated_encounters.has(eid):
 		defeated_encounters.append(eid)
 	ember_streak += 1
@@ -971,6 +989,11 @@ func _nearest_moment() -> Dictionary:
 	for m in chapter["moments"]:
 		if not lit_moments.has(String(m["id"])):
 			if absf(px - float(m["at"])) <= float(m["radius"]):
+				# Some memories sit high up (tree canopy): Defne must actually be up there.
+				if m.has("min_h"):
+					var gy := ChaptersData.ground_pixel_y(String(chapter["id"]), px)
+					if (gy - world.defne.position.y) / ChaptersData.WORLD_SCALE < float(m["min_h"]):
+						continue
 				return m
 	return {}
 
@@ -996,6 +1019,10 @@ func _on_choice_made(choice_id: String, option: String) -> void:
 		var eff: Dictionary = c.get("opt_%s_effect" % option, {})
 		if eff.has("sneak_open") and world.has_method("set_sneak_open"):
 			world.set_sneak_open(String(eff.get("encounter", "")), float(eff["sneak_open"]))
+		if not eff.is_empty() and world.has_method("calm_encounter"):
+			world.calm_encounter(String(eff.get("encounter", "")))
+		if option == "a" and world.has_method("leave_ember_at"):
+			world.leave_ember_at(float(c["x"]))
 		var res_key := String(c.get("opt_%s_result_key" % option, ""))
 		if res_key != "":
 			hud.show_caption(I18n.tr_text(res_key))
@@ -1418,6 +1445,7 @@ func _sea_hazard_warning() -> void:
 var _sneak_hint_shown: bool = false
 var _tide_hint_shown: bool = false
 var _hazard_toasts: int = 0
+var _double_jump_tip_shown: bool = false
 
 func _hazard_toast() -> void:
 	# Explain the hit once or twice per chapter; after that the shake and sound say enough.

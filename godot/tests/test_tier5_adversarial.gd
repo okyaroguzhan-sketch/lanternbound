@@ -677,7 +677,9 @@ func _t5_adv_09_coyote_buffer_and_all_ledges(main: Node) -> void:
 							if sub is Sprite2D:
 								l_sp = sub as Sprite2D
 								break
-			_assert(l_cs != null and l_sp != null, "T5_ADV_09f %s ledge x=%.1f h=%.2f has collider & sprite" % [ch_id, lx, lh])
+			# Invisible ledges (tex "") are branches inside painted trees: collider only, no sprite.
+			var invisible_ledge := String(l.get("tex", "x")) == ""
+			_assert(l_cs != null and (l_sp != null or invisible_ledge), "T5_ADV_09f %s ledge x=%.1f h=%.2f has collider & sprite" % [ch_id, lx, lh])
 			if l_cs != null and l_sp != null:
 				var l_body := l_cs.get_parent() as StaticBody2D
 				var l_rect := l_cs.shape as RectangleShape2D
@@ -908,7 +910,7 @@ func _t5_adv_11_exhaustive_data_i18n_slides(main: Node) -> void:
 					if not I18n.TR.has(sk) or not I18n.EN.has(sk):
 						missing_keys.append(sk)
 			var mx := float(m["at"])
-			main.world.defne.position = Vector2(mx * ChaptersData.WORLD_SCALE, ChaptersData.ground_pixel_y(cid, mx) - 4.0)
+			main.world.defne.position = Vector2(mx * ChaptersData.WORLD_SCALE, ChaptersData.ground_pixel_y(cid, mx) - 4.0 - ((float(m["min_h"]) + 0.6) * ChaptersData.WORLD_SCALE if m.has("min_h") else 0.0))
 			main._on_interact()
 			if main.storybook.visible:
 				main.storybook._close()
@@ -1887,9 +1889,10 @@ func _t5_adv_23_ch1_overhaul_depth(main: Node) -> void:
 	var hud: HudOverlay = main.hud
 	var ch: Dictionary = main.chapter
 	_assert(float(ch.get("length", 0.0)) >= 320.0, "T5_ADV_23b Ch I length expanded >= 320 (actual=%.1f)" % float(ch.get("length", 0.0)))
-	_assert((ch.get("gaps", []) as Array).size() >= 5, "T5_ADV_23c Ch I has >= 5 ravines")
+	# v0.17 redesign: four purposeful ravines (crumble bridge, double jump, long bridge, altar jump).
+	_assert((ch.get("gaps", []) as Array).size() >= 4, "T5_ADV_23c Ch I has >= 4 ravines")
 	_assert((ch.get("encounters", []) as Array).size() >= 3, "T5_ADV_23d Ch I has >= 3 encounters")
-	_assert(w.crumble_bridges.size() >= 5 and w.risk_shrine_nodes.size() >= 2, "T5_ADV_23e Ch I spawned >= 5 crumble bridges and >= 2 risk shrines")
+	_assert(w.crumble_bridges.size() >= 3 and w.risk_shrine_nodes.size() >= 2, "T5_ADV_23e Ch I spawned >= 3 crumble bridges and >= 2 risk shrines")
 
 	# 2. Crumble bridge state transition: idle -> shaking -> broken -> idle
 	var cb: Dictionary = w.crumble_bridges[0]
