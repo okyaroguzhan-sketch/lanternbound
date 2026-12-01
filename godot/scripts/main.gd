@@ -812,6 +812,7 @@ func _on_hazard_hit(hid: String, _kind: String) -> void:
 		_hazard_toast()
 
 # I-3 style chase: a wall of mist creeps after Defne; touching it costs a life (checkpoint respawn).
+var _chase_tempo := 0.0
 func _update_chase(delta: float, px: float) -> void:
 	var cfg: Dictionary = chapter.get("chase", {})
 	if cfg.is_empty() or world == null or world.defne == null:
@@ -824,7 +825,16 @@ func _update_chase(delta: float, px: float) -> void:
 			chase_delay -= delta
 		else:
 			var stop_x := float(cfg.get("stop_x", 1e9))
-			chase_x = minf(stop_x - 4.0, chase_x + float(cfg.get("speed", 3.2)) * delta)
+			# Tempo steps: the mist speeds up section by section, like a song getting faster.
+			var spd := float(cfg.get("speed", 3.2))
+			for t in cfg.get("tempo", []):
+				if px >= float(t["x"]):
+					spd = float(t["speed"])
+			if spd > _chase_tempo + 0.01 and _chase_tempo > 0.0:
+				hud.show_toast(I18n.tr_text("toast.chase_faster"))
+				world.trigger_shake(0.2)
+			_chase_tempo = spd
+			chase_x = minf(stop_x - 4.0, chase_x + spd * delta)
 			# Keep the pressure on: the mist never trails more than ~14 units behind.
 			chase_x = maxf(chase_x, minf(px, stop_x) - 14.0)
 			if px < stop_x and px - chase_x < 0.7:
@@ -1887,6 +1897,10 @@ var _poyraz_task_busy := false
 func _send_poyraz_to_switch(sw: Dictionary) -> void:
 	if _poyraz_task_busy or world == null or world.poyraz == null:
 		return
+	if bool(sw.get("needs_lantern", false)) and not lantern_raised:
+		hud.show_toast(I18n.tr_text("toast.poyraz_dark"))
+		world.poyraz.bark()
+		return
 	_poyraz_task_busy = true
 	var sw_id := String(sw["id"])
 	var ch_id := String(chapter["id"])
@@ -1902,14 +1916,46 @@ func _send_poyraz_to_switch(sw: Dictionary) -> void:
 	world.activate_switch(sw_id)
 	Audio.play_chime()
 	bond = minf(100.0, bond + 6.0)
-	hud.show_toast(I18n.tr_text("toast.gate_opened"))
+	var msg_key := String(sw.get("done_key", "toast.gate_opened"))
+	hud.show_toast(I18n.tr_text(msg_key))
+	# Poyraz brings back something he found.
+	for r in chapter.get("relics", []):
+		if String(r.get("switch", "")) == sw_id:
+			_on_relic_picked(String(r["id"]))
+	# Held switches: Poyraz lets go after a while.
+	var hold := float(sw.get("hold", 0.0))
+	if hold > 0.0:
+		_hold_switch(sw_id, hold, ch_id)
 	if sw_id == "sw_ch1_1":
 		_maybe_show_story_card("sw_ch1_1", "res://assets/ch1/ancient_switch.png")
 
+var _note_step := 0
+var _note_last_ms := -10000
 func _on_trail_spark(done: bool) -> void:
-	Audio.play_collect()
+	var now := Time.get_ticks_msec()
+	_note_step = _note_step + 1 if now - _note_last_ms < 1400 else 0
+	_note_last_ms = now
+	Audio.play_note(_note_step)
 	warmth = minf(100.0, warmth + 1.0)
 	if done:
 		bond = minf(100.0, bond + 5.0)
 		_sync_bond_aura(true)
 		hud.show_toast(I18n.tr_text("toast.trail_done"))
+
+func _hold_switch(sw_id: String, hold: float, ch_id: String) -> void:
+	await get_tree().create_timer(hold).timeout
+	if world == null or chapter.is_empty() or String(chapter["id"]) != ch_id:
+		return
+	# Never shut a gate on top of Eylül: wait until she is clear of it.
+	var gx := -1.0
+	for sw in chapter.get("switches", []):
+		if String(sw.get("id", "")) == sw_id:
+			gx = float(sw.get("gate_x", -1.0))
+	var guard := 0
+	while gx >= 0.0 and absf(world.defne.position.x / ChaptersData.WORLD_SCALE - gx) < 1.6 and guard < 40:
+		await get_tree().create_timer(0.25).timeout
+		guard += 1
+		if world == null or chapter.is_empty() or String(chapter["id"]) != ch_id:
+			return
+	world.deactivate_switch(sw_id)
+	hud.show_toast(I18n.tr_text("toast.poyraz_let_go"))

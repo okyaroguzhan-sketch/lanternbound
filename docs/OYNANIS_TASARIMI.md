@@ -266,3 +266,16 @@ Testler: e2e 231/232 (tek hata: Oyunu_Baslat.bat ortam testi, bu makinede çalı
   - Hata düzeltildi: I-3'te yeniden doğunca sis hemen tekrar yakalıyordu.
 - **iOS**: Ana Ekrana Ekle ile tam ekran açılması için meta etiketleri eklendi.
 - **TEST_REHBERI_PAZARTESI.md**: 3 kişilik test için gözlem formu ve sorular.
+
+---
+## v0.21.0 — 01.12.2026 (Claude)
+- **I-2 Gece Zeytinliği, Eylül ve Poyraz birlikte (Brothers tarzı)**:
+  - **İp**: Poyraz ipi çekince dedenin ağaç sekisine bir kalas iner. Poyraz 9 sn tutar, sonra yorulur ve kalas kaybolur; gerekirse yeniden gönderilir. Sekide 1. emanet var.
+  - **Karanlık çalılık**: Fener inikken Poyraz girmez. Fener kalkınca içeri dalar ve dedenin pusulasını getirir (2. emanet).
+  - **Kapı**: Poyraz eski kapıyı 5,5 sn tutar, "Koş!" uyarısı çıkar. Kapı Eylül'ün üstüne kapanmaz.
+  - Yeni veri alanları: switch `hold`, `needs_lantern`, `done_key`; gate_x olmadan anahtar; ledge `switch`; relic `switch`.
+- **I-3 Sırtın Yolu, ritimli kaçış (Rayman tarzı)**:
+  - Her uçurumun üstünde kıvılcım yayı var. Arka arkaya alınan kıvılcımlar yükselen pentatonik notalar çalar (Audio.play_note).
+  - Sisin hızı kısım kısım artar (3,25 → 3,45 → 3,65) ve "Sis hızlanıyor!" uyarısı çıkar.
+  - Domino köprü: 14 birimlik uçurumun üstünde 4 çürük kalas var.
+- Kıvılcımlar daha görünür: turuncu hale, koyu kenar, parlak çekirdek.

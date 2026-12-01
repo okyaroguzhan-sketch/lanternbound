@@ -205,6 +205,11 @@ func play_collect() -> void:
 func play_chime() -> void:
 	_play_sfx("chime", -1.0)
 
+# Rhythm notes: a pentatonic run on the chime, so a clean line of sparks plays a little tune.
+const _PENTA := [1.0, 1.125, 1.25, 1.5, 1.667, 2.0, 2.25, 2.5, 3.0]
+func play_note(step: int) -> void:
+	_play_sfx("chime", -5.0, 0.75 * float(_PENTA[clampi(step, 0, _PENTA.size() - 1)]))
+
 func play_bump() -> void:
 	_play_sfx("bump", 0.5)
 

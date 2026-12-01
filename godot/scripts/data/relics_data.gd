@@ -16,8 +16,8 @@ const HANDMADE := {
 	],
 	"zeytinlik_2": [
 		{"icon": "map", "replace": "c1s2_f4"},
-		{"icon": "spoon", "replace": "c1s2_f6"},
-		{"icon": "compass", "replace": "c1s2_f8"},
+		{"icon": "spoon", "replace": "c1s2_f3"},
+		{"icon": "compass", "switch": "sw_ch1s2_fetch"},
 	],
 	"zeytinlik_3": [
 		{"icon": "key", "replace": "c1s3_f3"},
@@ -69,8 +69,13 @@ static func relics_for(ch: Dictionary) -> Array:
 			"y": 0.0,
 			"replace": String(s.get("replace", "")),
 			"lantern": bool(s.get("lantern", false)),
+			"switch": String(s.get("switch", "")),
 		}
-		if r["house"] != "":
+		if r["switch"] != "":
+			for sw in ch.get("switches", []):
+				if String(sw.get("id", "")) == r["switch"]:
+					r["x"] = float(sw["x"])
+		elif r["house"] != "":
 			for h in houses_for(ch):
 				if String(h["id"]) == r["house"]:
 					r["x"] = float(h["x"])

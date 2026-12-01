@@ -63,10 +63,21 @@ static func _zeytinlik_night() -> Dictionary:
 			{"id": "ch1s2_cp2", "x": 168.0},
 		],
 		"risk_shrines": [],
-		"switches": [],
+		# Eylül and Poyraz together: Poyraz holds the rope that lowers a plank, braves the dark
+		# bramble only by lantern light, and holds the old gate open while Eylül runs through.
+		"switches": [
+			{"id": "sw_ch1s2_rope", "x": 44.5, "clue_x": 41.0, "by": "poyraz", "send_radius": 6.0, "hold": 9.0, "done_key": "toast.poyraz_rope"},
+			{"id": "sw_ch1s2_fetch", "x": 112.0, "clue_x": 109.0, "by": "poyraz", "send_radius": 5.0, "needs_lantern": true, "done_key": "toast.poyraz_fetch"},
+			{"id": "sw_ch1s2_gate", "x": 143.5, "gate_x": 146.5, "clue_x": 141.0, "by": "poyraz", "send_radius": 5.0, "hold": 5.5, "done_key": "toast.poyraz_gate"},
+		],
 		"choices": [],
+		"trails": [
+			{"x0": 44.0, "x1": 50.0, "y0": 1.2, "y1": 5.4, "peak": 0.7, "n": 6},
+			{"x0": 146.0, "x1": 158.0, "y0": 0.8, "y1": 1.4, "peak": 1.2, "n": 8, "lantern": true},
+		],
 		"captions": [
 			{"at": 4.0, "text_key": "ch1s2.cap1"},
+			{"at": 39.0, "text_key": "ch1s2.cap_rope"},
 			{"at": 58.0, "text_key": "ch1s2.cap2"},
 			{"at": 146.0, "text_key": "ch1s2.cap3"},
 			{"at": 226.0, "text_key": "ch1s2.cap4"},
@@ -80,7 +91,7 @@ static func _zeytinlik_night() -> Dictionary:
 		"collectibles": [
 			{"id": "c1s2_f1", "x": 14.0, "y": 1.3, "kind": "firefly"},
 			{"id": "c1s2_f2", "x": 32.5, "y": 2.1, "kind": "firefly"},
-			{"id": "c1s2_f3", "x": 50.0, "y": 1.4, "kind": "firefly"},
+			{"id": "c1s2_f3", "x": 50.0, "y": 5.5, "kind": "firefly"},
 			{"id": "c1s2_f4", "x": 65.8, "y": 2.4, "kind": "firefly"},
 			{"id": "c1s2_d1", "x": 92.0, "y": 0.25, "kind": "digSpot"},
 			{"id": "c1s2_f5", "x": 107.0, "y": 2.4, "kind": "firefly"},
@@ -92,6 +103,9 @@ static func _zeytinlik_night() -> Dictionary:
 		],
 		"ledges": [
 			{"x": 32.5, "w": 3.6, "h": 1.30, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
+			# Grandpa's tree-top seat: only reachable from the plank Poyraz lowers on the rope.
+			{"x": 46.4, "w": 3.2, "h": 2.60, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.32, "floating": true, "switch": "sw_ch1s2_rope"},
+			{"x": 50.0, "w": 3.6, "h": 5.00, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.36, "floating": true},
 			# Hidden plank bridge over the first dark ravine: only the lantern shows (and solidifies) it.
 			{"x": 64.0, "w": 3.6, "h": 0.70, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.34, "floating": true, "lantern_reveal": true},
 			{"x": 67.8, "w": 3.6, "h": 1.30, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.34, "floating": true, "lantern_reveal": true},
@@ -104,7 +118,8 @@ static func _zeytinlik_night() -> Dictionary:
 			{"x": 199.0, "w": 4.4, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.44, "crumble": true},
 		],
 		"hazards": [
-			{"id": "h1s2_b1", "x": 44.0, "kind": "bramble", "radius": 0.85},
+			{"id": "h1s2_b1", "x": 38.5, "kind": "bramble", "radius": 0.85},
+			{"id": "h1s2_b3", "x": 112.0, "kind": "bramble", "radius": 0.9, "light_shy": true},
 			{"id": "h1s2_p1", "x": 88.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 3.8, "patrol_speed": 2.2},
 			{"id": "h1s2_p2", "x": 134.0, "kind": "bramble_patrol", "radius": 0.85, "patrol_range": 4.0, "patrol_speed": 2.0},
 			{"id": "h1s2_p3", "x": 176.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 4.2, "patrol_speed": 2.4},
@@ -149,7 +164,7 @@ static func _zeytinlik_night() -> Dictionary:
 			{"tex": "res://assets/ch1/olive_tree.png", "x": 8.0, "scale": 0.56, "z": -4, "tuck": 26},
 			{"tex": "res://assets/ch1/shrine_altar.png", "x": 24.0, "scale": 0.34, "z": -2, "tuck": 16},
 			{"tex": "res://assets/ch1/cypress_tree.png", "x": 40.0, "scale": 0.62, "z": -6, "tuck": 24},
-			{"tex": "res://assets/ch1/olive_tree.png", "x": 54.0, "scale": 0.58, "z": -4, "tuck": 26, "flip": true},
+			{"tex": "res://assets/ch1/olive_tree.png", "x": 51.5, "scale": 0.82, "z": -4, "tuck": 28, "flip": true},
 			{"tex": "res://assets/ch1/olive_tree.png", "x": 96.0, "scale": 0.60, "z": 20, "tuck": -40},
 			{"tex": "res://assets/ch1/shrine_altar.png", "x": 118.0, "scale": 0.34, "z": -2, "tuck": 16},
 			{"tex": "res://assets/ch1/stone_house.png", "x": 138.0, "scale": 0.66, "z": -7, "tuck": 24, "flip": true},
@@ -177,14 +192,15 @@ static func _zeytinlik_chase() -> Dictionary:
 		"sky_bot": Color("#e08a5e"),
 		"ground_tint": Color("#e8d6c8"),
 		"canvas_tint": Color("#d8c4cc"),
-		"chase": {"start_x": -6.0, "speed": 3.25, "delay": 2.5, "stop_x": 206.0},
+		"chase": {"start_x": -6.0, "speed": 3.25, "delay": 2.5, "stop_x": 206.0,
+			"tempo": [{"x": 76.0, "speed": 3.45}, {"x": 150.0, "speed": 3.65}]},
 		"required_moments": [],
 		"gaps": [
 			{"x_start": 26.0, "x_end": 30.5},
 			{"x_start": 52.0, "x_end": 57.0},
 			{"x_start": 88.0, "x_end": 94.0},
 			{"x_start": 128.0, "x_end": 133.0},
-			{"x_start": 168.0, "x_end": 175.0},
+			{"x_start": 164.0, "x_end": 178.0},
 		],
 		"checkpoints": [
 			{"id": "ch1s3_cp1", "x": 74.0},
@@ -193,6 +209,16 @@ static func _zeytinlik_chase() -> Dictionary:
 		"risk_shrines": [],
 		"switches": [],
 		"choices": [],
+		# The ideal line is a song: every jump arc carries sparks that ring higher and higher.
+		"trails": [
+			{"x0": 23.5, "x1": 33.0, "y0": 0.8, "y1": 0.8, "peak": 1.9, "n": 6},
+			{"x0": 37.8, "x1": 42.2, "y0": 0.8, "y1": 0.8, "peak": 1.6, "n": 4},
+			{"x0": 50.0, "x1": 59.0, "y0": 0.8, "y1": 0.8, "peak": 1.3, "n": 6},
+			{"x0": 86.0, "x1": 96.0, "y0": 0.8, "y1": 0.8, "peak": 2.2, "n": 7},
+			{"x0": 99.8, "x1": 104.2, "y0": 0.8, "y1": 0.8, "peak": 1.6, "n": 4},
+			{"x0": 126.0, "x1": 135.0, "y0": 0.8, "y1": 0.8, "peak": 1.3, "n": 6},
+			{"x0": 164.5, "x1": 178.0, "y0": 0.9, "y1": 0.9, "peak": 0.6, "n": 9},
+		],
 		"captions": [
 			{"at": 3.0, "text_key": "ch1s3.cap1"},
 			{"at": 78.0, "text_key": "ch1s3.cap2"},
@@ -209,7 +235,7 @@ static func _zeytinlik_chase() -> Dictionary:
 			{"id": "c1s3_f4", "x": 91.0, "y": 2.6, "kind": "firefly"},
 			{"id": "c1s3_f5", "x": 112.0, "y": 3.2, "kind": "firefly"},
 			{"id": "c1s3_f6", "x": 130.5, "y": 2.3, "kind": "firefly"},
-			{"id": "c1s3_f7", "x": 171.5, "y": 2.6, "kind": "firefly"},
+			{"id": "c1s3_f7", "x": 171.0, "y": 1.6, "kind": "firefly"},
 			{"id": "c1s3_f8", "x": 196.0, "y": 1.5, "kind": "firefly"},
 		],
 		"ledges": [
@@ -219,8 +245,11 @@ static func _zeytinlik_chase() -> Dictionary:
 			{"x": 92.6, "w": 3.6, "h": 1.70, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.34, "floating": true},
 			{"x": 112.0, "w": 6.19, "h": 1.50, "tex": "res://assets/ch1/stone_wall.png", "scale": 0.62},
 			{"x": 130.5, "w": 4.2, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.42, "crumble": true},
-			{"x": 170.0, "w": 3.6, "h": 1.20, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.34, "floating": true},
-			{"x": 173.4, "w": 3.6, "h": 1.80, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.34, "floating": true},
+			# Domino bridge: each plank gives way right behind Eylül. Keep running, don't stop.
+			{"x": 165.8, "w": 3.4, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
+			{"x": 169.4, "w": 3.4, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
+			{"x": 173.0, "w": 3.4, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
+			{"x": 176.6, "w": 3.4, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
 		],
 		"hazards": [
 			{"id": "h1s3_b1", "x": 40.0, "kind": "bramble", "radius": 0.85},

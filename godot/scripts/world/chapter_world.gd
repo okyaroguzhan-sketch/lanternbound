@@ -93,6 +93,8 @@ var canvas_mod: CanvasModulate
 var lantern_ledges: Array = []
 # Raised lantern: reveals hidden planks, makes light-shy thorns shrink back, shows lantern-only relics.
 var lantern_raised := true
+# Platforms that appear only while a switch is active (Poyraz holding a rope).
+var switch_ledges: Array = []
 # Short camera "look" at a point (e.g. the gate a switch opened), then back to Defne.
 var _cam_focus_x: float = 0.0
 var _cam_focus_t: float = 0.0
@@ -307,6 +309,7 @@ func clear() -> void:
 		c.queue_free()
 	cloud_nodes.clear()
 	lantern_ledges.clear()
+	switch_ledges.clear()
 	_chase_root = null
 	sunbeams.clear()
 	flicker_lights.clear()
@@ -479,7 +482,7 @@ func load_chapter(ch: Dictionary) -> void:
 	# 6b. Grandpa's belongings and enterable houses
 	var skey := RelicsData.stage_key(ch)
 	for r in ch.get("relics", []):
-		if String(r.get("house", "")) == "" and not GameState.has_relic(skey, String(r["id"])):
+		if String(r.get("house", "")) == "" and String(r.get("switch", "")) == "" and not GameState.has_relic(skey, String(r["id"])):
 			_spawn_relic(ch_id, r)
 			var under := String(r.get("replace", ""))
 			if collectible_nodes.has(under) and is_instance_valid(collectible_nodes[under]):
@@ -1208,6 +1211,21 @@ func _build_ledge(ch_id: String, ledge: Dictionary) -> void:
 			sp.modulate.a = 0.0
 		ledge_rim.modulate.a = 0.0
 		lantern_ledges.append({"x": wx, "shape": shape, "sprite": sp, "rim": ledge_rim, "solid": false})
+	if String(ledge.get("switch", "")) != "":
+		shape.disabled = true
+		if sp != null:
+			sp.modulate.a = 0.0
+		ledge_rim.modulate.a = 0.0
+		var rope := Line2D.new()
+		rope.add_point(Vector2(-vis_w * 0.4, -6.0))
+		rope.add_point(Vector2(-vis_w * 0.4, -420.0))
+		rope.add_point(Vector2(vis_w * 0.4, -6.0))
+		rope.add_point(Vector2(vis_w * 0.4, -420.0))
+		rope.width = 3.0
+		rope.default_color = Color("#a8875a")
+		rope.modulate.a = 0.0
+		body.add_child(rope)
+		switch_ledges.append({"switch": String(ledge["switch"]), "shape": shape, "sprite": sp, "rim": ledge_rim, "rope": rope, "body": body})
 
 	if is_crumble:
 		var sensor := Area2D.new()
@@ -1739,7 +1757,7 @@ func _spawn_risk_shrine(ch_id: String, rs: Dictionary) -> void:
 func _spawn_switch_and_gate(ch_id: String, sw: Dictionary) -> void:
 	var sw_id := String(sw["id"])
 	var wx := float(sw["x"])
-	var gate_x := float(sw["gate_x"])
+	var gate_x := float(sw.get("gate_x", -1.0))
 	var clue_x := float(sw.get("clue_x", wx - 5.0))
 	var px := wx * ChaptersData.WORLD_SCALE
 	var gy := ChaptersData.ground_pixel_y(ch_id, wx)
@@ -1777,6 +1795,10 @@ func _spawn_switch_and_gate(ch_id: String, sw: Dictionary) -> void:
 	sw_root.add_child(scent)
 
 	add_child(sw_root)
+
+	if gate_x < 0.0:
+		switch_nodes[sw_id] = {"id": sw_id, "x": wx, "root": sw_root, "sprite": sw_sp, "scent": scent, "gate_id": "", "activated": false}
+		return
 
 	# Solid Gate at gate_x
 	var gpx := gate_x * ChaptersData.WORLD_SCALE
@@ -1850,6 +1872,7 @@ func activate_switch(id: String) -> void:
 	if is_instance_valid(scent):
 		scent.emitting = false
 
+	_set_switch_ledges(id, true)
 	var gid := String(sw["gate_id"])
 	if gate_nodes.has(gid):
 		var g: Dictionary = gate_nodes[gid]
@@ -3763,8 +3786,11 @@ func _spawn_trail(ch_id: String, t: Dictionary) -> void:
 		var node := Node2D.new()
 		node.position = Vector2(wx * ChaptersData.WORLD_SCALE, gy - wy * ChaptersData.WORLD_SCALE)
 		node.z_index = 11
-		node.add_child(_make_circle_poly(11.0, Color("#ffd27a", 0.25), 12))
-		node.add_child(_make_circle_poly(5.0, Color("#fff4c8", 0.95), 10))
+		# Readable on bright dusk skies too: dark rim, warm halo, bright core.
+		node.add_child(_make_circle_poly(15.0, Color("#ff9a3c", 0.32), 14))
+		node.add_child(_make_circle_poly(8.0, Color("#5a2f12", 0.55), 12))
+		node.add_child(_make_circle_poly(6.5, Color("#ffe27a", 1.0), 12))
+		node.add_child(_make_circle_poly(2.8, Color("#ffffff", 1.0), 8))
 		add_child(node)
 		sparks.append({"node": node, "taken": false, "phase": u * 4.0})
 	trails.append({"sparks": sparks, "lantern": bool(t.get("lantern", false)), "done": false})
@@ -3794,3 +3820,52 @@ func _update_trails(time_sec: float) -> void:
 				emit_signal("trail_spark", left == 0)
 		if all_taken and not bool(tr["done"]):
 			tr["done"] = true
+
+func _set_switch_ledges(id: String, on: bool) -> void:
+	for e in switch_ledges:
+		if String(e["switch"]) != id:
+			continue
+		var sh: CollisionShape2D = e["shape"]
+		if is_instance_valid(sh):
+			sh.set_deferred("disabled", not on)
+		var body: Node2D = e["body"]
+		if is_instance_valid(body):
+			var tw := body.create_tween().set_parallel(true)
+			for key in ["sprite", "rim", "rope"]:
+				var n = e[key]
+				if n != null and is_instance_valid(n):
+					tw.tween_property(n, "modulate:a", 1.0 if on else 0.0, 0.35)
+		if on and is_inside_tree() and is_instance_valid(body):
+			_spawn_one_shot_burst(body.global_position, Color("#e8d2a0"), 10)
+
+# A held switch lets go (Poyraz tires): its platforms vanish and its gate closes again.
+func deactivate_switch(id: String) -> void:
+	if not switch_nodes.has(id):
+		return
+	var sw: Dictionary = switch_nodes[id]
+	if not bool(sw.get("activated", false)):
+		return
+	sw["activated"] = false
+	var sw_sp = sw.get("sprite", null)
+	if sw_sp != null and is_instance_valid(sw_sp):
+		(sw_sp as Sprite2D).modulate = Color("#c8d0e4")
+		(sw_sp as Sprite2D).position.y -= 6.0
+	var scent = sw.get("scent", null)
+	if scent != null and is_instance_valid(scent):
+		(scent as CPUParticles2D).emitting = true
+	_set_switch_ledges(id, false)
+	var gid := String(sw["gate_id"])
+	if gate_nodes.has(gid):
+		var g: Dictionary = gate_nodes[gid]
+		g["open"] = false
+		var g_shape: CollisionShape2D = g["shape"]
+		if is_instance_valid(g_shape):
+			g_shape.set_deferred("disabled", false)
+		var g_vis: Node2D = g["visual"]
+		if is_instance_valid(g_vis):
+			var tw := g_vis.create_tween().set_parallel(true)
+			tw.tween_property(g_vis, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(g_vis, "modulate:a", 1.0, 0.45)
+
+func switch_hold_left(id: String) -> float:
+	return float(switch_nodes.get(id, {}).get("hold_left", 0.0))
