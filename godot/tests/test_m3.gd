@@ -67,7 +67,7 @@ func _count_point_lights(n: Node) -> int:
 
 func _wait_battle_idle(battle: BattleOverlay, max_sec: float = 6.0) -> void:
 	var t0 := Time.get_ticks_msec()
-	while battle.visible and battle.state != BattleOverlay.BattleState.CHOOSE and battle.state != BattleOverlay.BattleState.ENDED and float(Time.get_ticks_msec() - t0) / 1000.0 < max_sec:
+	while battle.visible and battle.state == BattleOverlay.BattleState.FIGHT and float(Time.get_ticks_msec() - t0) / 1000.0 < max_sec:
 		await get_tree().process_frame
 
 func _get_boss_encounter(ch: Dictionary) -> Dictionary:
@@ -290,96 +290,9 @@ func _test_f14_story_spirits_balloon_prose(main: Node) -> void:
 	_assert(not String(I18n.EN["ch2.moment.waterHand"]).contains("Poyraz"), "F14.10 EN ch2.moment.waterHand omits Poyraz in boat mode")
 
 func _test_f15_battle_overhaul(main: Node) -> void:
-	print("--- F15: Battle Overhaul ---")
-	var battle: BattleOverlay = main.battle
-	var chs := ChaptersData.get_all()
-
-	# 1. Per-boss sprites in BattleOverlay
-	var seen_battle_sprites := {}
-	for ch in chs:
-		var enc: Dictionary = _get_boss_encounter(ch)
-		battle.start_encounter(enc, 100.0, 35.0, String(ch["bg"]))
-		await get_tree().process_frame
-		_assert(battle.spirit_img.texture != null, "F15.1 BattleOverlay loads spirit texture for " + String(enc["id"]))
-		if battle.spirit_img.texture != null:
-			seen_battle_sprites[battle.spirit_img.texture.resource_path] = true
-	_assert(seen_battle_sprites.size() == 6, "F15.2 BattleOverlay displays 6 distinct boss textures")
-
-	var ch0_boss: Dictionary = _get_boss_encounter(chs[0])
-	# 2. Full-arena tap during TIMING
-	battle.start_encounter(ch0_boss, 100.0, 35.0, String(chs[0]["bg"]))
-	await get_tree().process_frame
-	battle._on_action("beam")
-	await get_tree().process_frame
-	_assert(battle.state == BattleOverlay.BattleState.TIMING, "F15.3 Beam enters TIMING")
-	var touch := InputEventScreenTouch.new()
-	touch.index = 0
-	touch.pressed = true
-	touch.position = get_tree().root.get_final_transform() * battle.arena_stage.get_global_rect().get_center()
-	Input.parse_input_event(touch)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var touch_up := InputEventScreenTouch.new()
-	touch_up.index = 0
-	touch_up.pressed = false
-	touch_up.position = touch.position
-	Input.parse_input_event(touch_up)
-	await get_tree().process_frame
-	_assert(battle.state != BattleOverlay.BattleState.TIMING, "F15.4 Tapping arena_stage confirms TIMING")
-	await _wait_battle_idle(battle)
-
-	# 3. Shield absorption order (beam & combo)
-	battle.start_encounter(ch0_boss, 100.0, 35.0, String(chs[0]["bg"]))
-	await get_tree().process_frame
-	battle.enemy_shield = 30
-	var ehp0 := battle.enemy_hp
-	battle._on_action("beam")
-	await get_tree().process_frame
-	battle.timing_pos = 0.5
-	battle._confirm_timing()
-	await _wait_battle_idle(battle)
-	_assert(battle.enemy_shield < 30 and (ehp0 - battle.enemy_hp) <= 10, "F15.5 enemy_shield=30 absorbs beam before HP loss (shield=%d, hp_loss=%d)" % [battle.enemy_shield, ehp0 - battle.enemy_hp])
-
-	battle.bond_charges = 3
-	battle.enemy_shield = 30
-	battle.enemy_hp = maxi(50, battle.enemy_hp)
-	ehp0 = battle.enemy_hp
-	battle._on_action("combo")
-	await get_tree().process_frame
-	battle.timing_pos = 0.25
-	battle._confirm_timing()
-	await _wait_battle_idle(battle)
-	_assert(battle.enemy_shield == 0 and (ehp0 - battle.enemy_hp) <= 16, "F15.6 enemy_shield=30 absorbs combo before HP loss (shield=%d, hp_loss=%d)" % [battle.enemy_shield, ehp0 - battle.enemy_hp])
-
-	# 4. Shelter rebalance (single >= 74 from 70; 4x spam < 88 from 60)
-	battle.start_encounter(ch0_boss, 70.0, 35.0, String(chs[0]["bg"]))
-	await get_tree().process_frame
-	battle._on_action("shelter")
-	await _wait_battle_idle(battle)
-	_assert(battle.player_hp >= 74, "F15.7 First shelter from 70 leaves player_hp >= 74 (actual=%d)" % battle.player_hp)
-
-	battle.start_encounter(ch0_boss, 60.0, 0.0, String(chs[0]["bg"]))
-	await get_tree().process_frame
-	for _t in range(4):
-		if battle.state != BattleOverlay.BattleState.CHOOSE:
-			break
-		battle._on_action("shelter")
-		await _wait_battle_idle(battle)
-	_assert(battle.player_hp < 88, "F15.8 4x consecutive shelter from 60 stays < 88 (actual=%d)" % battle.player_hp)
-
-	# 5. Fair btn_retry & await _hit_stop source check
-	battle.start_encounter(ch0_boss, 60.0, 0.0, String(chs[0]["bg"]))
-	await get_tree().process_frame
-	battle.btn_retry.emit_signal("pressed")
-	await get_tree().process_frame
-	_assert(battle.player_hp < 100 and battle.bond_charges < 2, "F15.9 btn_retry scales fairly from low entry warmth/bond")
-
-	var f := FileAccess.open("res://scripts/ui/battle_overlay.gd", FileAccess.READ)
-	var src := f.get_as_text() if f != null else ""
-	if f != null: f.close()
-	_assert(src.contains("await _hit_stop(") and not src.contains("\t_hit_stop("), "F15.10 BattleOverlay awaits _hit_stop()")
-
-	battle.visible = false
+	print("--- F15: Light duel ---")
+	var dc = load("res://tests/duel_checks.gd").new(self, "F15")
+	await dc.run(main)
 
 func _test_poyraz_preservation(main: Node) -> void:
 	print("--- Preservation: PoyrazCompanion 12x10 Mesh across M3 Land Modes ---")

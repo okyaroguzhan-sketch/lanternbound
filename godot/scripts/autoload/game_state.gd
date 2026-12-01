@@ -25,6 +25,7 @@ var large_text: bool = false
 var stages_enabled: bool = true
 var stage_progress: Dictionary = {}
 var relics_found: Dictionary = {}
+var duel_tutorial_seen: bool = false
 var collected_lights: Dictionary = {}
 var full_unlocked: bool = false
 var muted: bool = false
@@ -76,6 +77,7 @@ func _reset_defaults() -> void:
 	stages_enabled = true
 	stage_progress = {}
 	relics_found = {}
+	duel_tutorial_seen = false
 	collected_lights = {}
 	full_unlocked = false
 	muted = false
@@ -195,6 +197,7 @@ func load_data() -> void:
 			if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT:
 				stage_progress[String(k)] = clampi(int(v), 0, 3)
 	relics_found = _sanitize_string_array_dict(parsed.get("relics_found", {}))
+	duel_tutorial_seen = parsed.get("duel_tutorial_seen", false) == true
 	var fu_val = parsed.get("full_unlocked", false)
 	full_unlocked = fu_val if typeof(fu_val) == TYPE_BOOL else false
 	var mu_val = parsed.get("muted", false)
@@ -252,6 +255,7 @@ func save_data() -> void:
 		"stages_enabled": stages_enabled,
 		"stage_progress": stage_progress,
 		"relics_found": relics_found,
+		"duel_tutorial_seen": duel_tutorial_seen,
 		"collected_lights": collected_lights,
 		"full_unlocked": full_unlocked,
 		"muted": muted,

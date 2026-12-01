@@ -29,6 +29,10 @@ var hit_stop_frozen: bool = false
 var step_accum: float = 0.0
 var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
+# Landing squash (adapted from GDQuest's platformer Skin): short squash when touching down.
+var _squash_t: float = 0.0
+var _was_airborne := false
+var _air_peak_vy := 0.0
 var walk_cycle: float = 0.0
 var oar_phase: float = 0.0
 var altitude: float = 0.45
@@ -426,10 +430,22 @@ func _physics_process(delta: float) -> void:
 		emit_signal("double_jumped")
 
 	move_and_slide()
+	_ledge_assist(dir)
 	position.x = clampf(position.x, 24.0, max_px)
 
+	# Landing squash: stronger after a long fall.
+	if not is_on_floor():
+		_was_airborne = true
+		_air_peak_vy = maxf(_air_peak_vy, velocity.y)
+	elif _was_airborne:
+		_was_airborne = false
+		if _air_peak_vy > 380.0:
+			_squash_t = 0.14
+		_air_peak_vy = 0.0
+	_squash_t = maxf(0.0, _squash_t - delta)
+	var sq := _squash_t / 0.14
 	# Animate Oddmar multi-part rig
-	visual_root.scale.x = facing
+	visual_root.scale = Vector2(float(facing) * (1.0 + 0.10 * sq), 1.0 - 0.12 * sq)
 	if mode == "train" and is_on_floor():
 		visual_root.position.y = sin(anim_time * 11.5) * 1.0
 	else:
@@ -467,3 +483,18 @@ func _physics_process(delta: float) -> void:
 			lantern.rotation = -arm.rotation + lantern_pendulum
 	elif lantern:
 		lantern.rotation = sin(walk_cycle) * 0.18 if moving else sin(anim_time * 2.8) * 0.06
+
+# Ledge assist (adapted from GDQuest's Ledge state): if Eylül jumps against a ledge and her
+# feet are just below its top, lift her onto it instead of letting her slide down.
+# Makes near-miss jumps forgiving on touch screens.
+func _ledge_assist(dir: float) -> void:
+	if is_on_floor() or not is_on_wall() or absf(dir) < 0.1 or velocity.y < -180.0:
+		return
+	var side := 1.0 if dir > 0.0 else -1.0
+	for lift in [10.0, 20.0, 30.0]:
+		var t := global_transform.translated(Vector2(0.0, -lift))
+		if not test_move(t, Vector2(side * 6.0, 0.0)):
+			position.y -= lift
+			position.x += side * 6.0
+			velocity.y = minf(velocity.y, 0.0)
+			return

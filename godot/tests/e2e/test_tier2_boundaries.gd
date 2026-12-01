@@ -547,12 +547,7 @@ func _t2_bat_03(h: Variant) -> void:
 	h.assert_true(retry_hp < 100 or retry_bond < 2, "btn_retry must scale fairly from entry warmth/bond, not grant free 100 HP + 75 bond (F15)")
 
 func _t2_bat_04(h: Variant) -> void:
-	var f := FileAccess.open("res://scripts/ui/battle_overlay.gd", FileAccess.READ)
-	var src := f.get_as_text() if f != null else ""
-	if f != null: f.close()
-	h.assert_contains(src, "await _hit_stop(", "BattleOverlay must await _hit_stop on enemy hit (F15)")
-	h.assert_false(src.contains("\t_hit_stop("), "Un-awaited _hit_stop() call must be fixed (F15)")
-	# Runtime verification: execute a real battle turn with hit-stop and verify BattleState leaves ANIMATING (2)
+	# Light duel: a burst during a jump and a hit in the same frame never wedge the duel.
 	h.reset_clean_save({"prologue_seen": true})
 	await h.boot_main()
 	h.assert_true(await h.enter_chapter_via_ui(0), "Enter Ch I")
@@ -560,18 +555,20 @@ func _t2_bat_04(h: Variant) -> void:
 	var ch0: Dictionary = h.get_chapters()[0]
 	battle.call("start_encounter", h.get_boss_encounter(ch0), 100.0, 35.0, String(ch0["bg"]))
 	await h.step_frames(2)
+	h.assert_eq(int(battle.get("state")), 0, "Duel starts in FIGHT")
 	var hp0 := int(battle.get("enemy_hp"))
-	h.tap_control(battle.get("actions_grid").get_child(0))
+	battle.call("_spawn_orb")
+	battle.call("_spawn_orb")
+	var orbs: Array = battle.get("_orbs")
+	orbs[0]["kind"] = "mist"
+	battle.call("_do_jump")
+	battle.call("_do_light")
+	battle.call("_orb_hits_eylul", (battle.get("_orbs") as Array).size() - 1)
 	await h.step_frames(2)
-	h.assert_eq(int(battle.get("state")), 1, "Battle enters TIMING state")
-	battle.set("timing_pos", 0.5)
-	h.tap_control(battle.get("timing_btn"))
-	await h.step_frames(1)
-	h.assert_eq(int(battle.get("state")), 2, "Battle enters ANIMATING state during hit-stop/turn")
-	var settled: bool = await h.wait_until(func(): return int(battle.get("state")) == 0 or int(battle.get("state")) == 3, 3.5)
-	h.assert_true(settled, "Battle leaves ANIMATING cleanly after hit-stop without wedging (F15)")
-	h.assert_ne(int(battle.get("state")), 2, "BattleState is not stuck in ANIMATING")
-	h.assert_lt(int(battle.get("enemy_hp")), hp0, "Enemy took hit damage during hit-stop turn")
+	h.assert_eq(int(battle.get("state")), 0, "Duel keeps running after a burst and a hit in one frame")
+	h.assert_lt(int(battle.get("enemy_hp")), hp0, "Light burst thinned the mist")
+	var won: bool = await h.fight_battle_to_win(20)
+	h.assert_true(won, "Duel can still be won afterwards")
 
 func _t2_bat_05(h: Variant) -> void:
 	h.reset_clean_save({"prologue_seen": true})

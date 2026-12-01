@@ -493,62 +493,30 @@ func wait_and_trigger_parry(timeout_sec: float = 4.0) -> bool:
 		await tree.process_frame
 	return false
 
-func fight_battle_to_win(max_turns: int = 24, auto_parry: bool = false) -> bool:
+func fight_battle_to_win(max_turns: int = 24, _auto_parry: bool = false) -> bool:
+	# Plays the real-time light duel like a player: bursts mist orbs with Light and
+	# jumps over thorn mist when it gets close. max_turns is kept as a time budget (x2 s).
 	var battle := get_battle()
 	if battle == null or not bool(battle.get("visible")):
 		return false
-	var turns := 0
-	while bool(battle.get("visible")) and turns < max_turns:
-		turns += 1
-		var start_ms := Time.get_ticks_msec()
-		var ok_choose := false
-		while Time.get_ticks_msec() - start_ms < 6000:
-			if not bool(battle.get("visible")):
-				return true
-			var st := int(battle.get("state"))
-			if st == 0:
-				ok_choose = true
-				break
-			if st == 3:
-				var rbox = battle.get("result_box")
-				if rbox != null and bool(rbox.get("visible")):
-					ok_choose = true
-					break
-			if auto_parry and st == 2 and bool(battle.get("_parry_window_active")) and not bool(battle.get("_parry_attempted")):
-				await send_key_press(KEY_SPACE)
-				continue
-			await tree.process_frame
-		if not ok_choose:
-			return false
-		if not bool(battle.get("visible")):
-			return true
+	var start_ms := Time.get_ticks_msec()
+	var budget_ms := maxi(20000, max_turns * 2000)
+	while bool(battle.get("visible")) and Time.get_ticks_msec() - start_ms < budget_ms:
 		if int(battle.get("state")) == 3:
 			var btn_cont = battle.get("btn_continue")
 			if btn_cont != null and bool(btn_cont.get("visible")):
 				tap_control(btn_cont)
 				await step_frames(3)
-				return true
-			var btn_ret = battle.get("btn_retry")
-			if btn_ret != null and bool(btn_ret.get("visible")):
-				return false
+				return not bool(battle.get("visible"))
 			return false
-
-		var bond := int(battle.get("bond_charges"))
-		var php := int(battle.get("player_hp"))
-		var sstreak := int(battle.get("shelter_streak"))
-		var grid = battle.get("actions_grid")
-		var action_idx := 3 if bond >= 3 else (2 if (php <= 42 and sstreak < 2) else 0)
-		if grid != null and grid.get_child_count() > action_idx:
-			tap_control(grid.get_child(action_idx))
-			await step_frames(2)
-			if int(battle.get("state")) == 1:
-				var ok_mid := await wait_until(func():
-					return int(battle.get("state")) != 1 or absf(float(battle.get("timing_pos")) - 0.5) <= 0.14
-				, 2.5)
-				if ok_mid and int(battle.get("state")) == 1:
-					var tbtn = battle.get("timing_btn")
-					tap_control(tbtn)
-		await step_frames(4)
+		var orbs: Array = battle.get("_orbs")
+		var defne = battle.get("defne_actor")
+		var hit_x: float = defne.position.x + defne.size.x * 0.55
+		for o in orbs:
+			if String(o["kind"]) == "thorn" and float(o["x"]) - hit_x < 150.0:
+				battle.call("_do_jump")
+		battle.call("_do_light")
+		await tree.process_frame
 	return not bool(battle.get("visible"))
 
 func defeat_all_chapter_encounters(ch: Dictionary, auto_parry: bool = false) -> bool:

@@ -3199,6 +3199,9 @@ func _process(delta: float) -> void:
 
 	var cam_anchor_y := (ChaptersData.GROUND_BASE_Y - 10.0 + defne.boat_hop_y) if String(chapter.get("mode", "")) == "boat" else defne.position.y
 	var target_cam := Vector2(defne.position.x + 130.0 * defne.facing, cam_anchor_y - 120.0)
+	# Look down a little during long falls so the landing spot is visible.
+	if String(chapter.get("mode", "")) != "boat" and not defne.is_on_floor():
+		target_cam.y += clampf((defne.velocity.y - 250.0) * 0.18, 0.0, 110.0)
 	var cam_rate := 6.5
 	if _cam_focus_t > 0.0:
 		_cam_focus_t -= delta

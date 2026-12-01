@@ -757,11 +757,12 @@ func _build_title_screen() -> void:
 	h.text = "Lanternb"
 	_style_logo_label(h)
 	logo_row.add_child(h)
+	h.visible = false
+	# The logo is a painted wordmark: the lantern is the "o" (Fener Y_o_lu / Lanternb_o_und).
 	var lamp := TextureRect.new()
 	lamp.name = "TitleLogoLantern"
-	lamp.texture = LBStyle.icon("lantern")
-	lamp.modulate = LBStyle.AMBER
-	lamp.custom_minimum_size = Vector2(40, 52)
+	lamp.texture = _logo_texture()
+	lamp.custom_minimum_size = _logo_size(60)
 	lamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	lamp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	lamp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -770,6 +771,7 @@ func _build_title_screen() -> void:
 	var h2 := Label.new()
 	h2.text = "und"
 	_style_logo_label(h2)
+	h2.visible = false
 	logo_row.add_child(h2)
 	_title_heading_tail = h2
 
@@ -2100,7 +2102,7 @@ func _layout_responsive_hud(safe_w: float, safe_h: float) -> void:
 			if hl != null:
 				hl.add_theme_font_size_override("font_size", logo_fs)
 		if _title_logo_lamp != null:
-			_title_logo_lamp.custom_minimum_size = Vector2(logo_fs * 0.66, logo_fs * 0.86)
+			_title_logo_lamp.custom_minimum_size = _logo_size(logo_fs)
 		_title_vbox.position = Vector2(20.0 if safe_w < 640.0 else 48.0, 8.0 if tight_h else 26.0)
 		_title_vbox.add_theme_constant_override("separation", 4 if tight_h else 10)
 		if title_sub_lbl != null:
@@ -3269,6 +3271,9 @@ func _render_journal() -> void:
 			modal_list.add_child(hdr)
 
 func _on_language_changed(_lang: String) -> void:
+	if _title_logo_lamp != null:
+		_title_logo_lamp.texture = _logo_texture()
+		_title_logo_lamp.custom_minimum_size = _logo_size(int(_title_logo_lamp.custom_minimum_size.y / 1.9))
 	if not _last_chapter.is_empty():
 		refresh_strings(_last_chapter)
 		if _last_mission_key != "":
@@ -3577,3 +3582,14 @@ func _fill_end_relics(ch: Dictionary) -> int:
 	end_relic_lbl.visible = true
 	end_relic_row.visible = true
 	return missing
+
+func _logo_texture() -> Texture2D:
+	return LBStyle.tex(LBStyle.UI + ("logo_tr.png" if GameState.lang == "tr" else "logo_en.png"))
+
+# Logo box for a given "font size" (keeps the old heading scale steps).
+func _logo_size(fs: int) -> Vector2:
+	var t := _logo_texture()
+	var h := float(fs) * 1.9
+	if t == null or t.get_height() == 0:
+		return Vector2(h * 4.0, h)
+	return Vector2(h * float(t.get_width()) / float(t.get_height()), h)

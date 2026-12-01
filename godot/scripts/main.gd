@@ -1515,6 +1515,8 @@ func _process(delta: float) -> void:
 	if world.defne == null or world.defne.paused:
 		return
 	hit_cooldown = maxf(0.0, hit_cooldown - delta)
+	# Brief blink after a hit shows the safe (invulnerable) window.
+	world.defne.modulate.a = (0.45 + 0.55 * float(int(hit_cooldown * 12.0) % 2)) if hit_cooldown > 0.3 else 1.0
 	end_warn_cd = maxf(0.0, end_warn_cd - delta)
 	pet_cooldown = maxf(0.0, pet_cooldown - delta)
 	whistle_cooldown = maxf(0.0, whistle_cooldown - delta)

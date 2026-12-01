@@ -481,30 +481,13 @@ func _test_f21_journal_captions_hints_i18n_zoom(main: Node) -> void:
 	_assert(not GameState.full_unlocked and GameState.completed_chapters == [1] and GameState.lang == "en", "F21.2b Malformed JSON types handled safely without bool crash or 'bad'->0 coercion")
 	_assert(GameState.difficulty == "story" and GameState.get_chapter_stars("zeytinlik") == 3 and GameState.get_chapter_stars("turkuaz") == 0 and not GameState.chapter_stars.has("bad"), "F21.2b2 Invalid difficulty & chapter_stars sanitized/clamped safely")
 
-	# Battle enc_ch1_mist Turn-2 shield gate + combo floor >= 40
+	# Light duel: the Ch I boss needs more bursts than a skirmish, and stays short
 	var ch0: Dictionary = ChaptersData.get_all()[0]
-	var enc_mist: Dictionary = ch0["encounters"].back()
-	for enc_it in ch0["encounters"]:
-		if String(enc_it.get("id", "")) == "enc_ch1_mist" or bool(enc_it.get("is_boss", false)):
-			enc_mist = enc_it
-			break
-	main.battle.start_encounter(enc_mist, 100.0, 100.0, String(ch0["bg"]))
+	main.battle.start_encounter(ch0["encounters"][0], 100.0, 100.0, String(ch0["bg"]))
+	var sk_need: int = main.battle.enemy_max_hp
+	main.battle.start_encounter(ch0["encounters"][2], 100.0, 100.0, String(ch0["bg"]))
 	await get_tree().process_frame
-	var t2_shield := false
-	for _i in range(50):
-		main.battle.enemy_hp = 38
-		main.battle.enemy_shield = 0
-		main.battle._turns_since_shield = 3
-		if main.battle._choose_next_intent(2, false) == "shield":
-			t2_shield = true
-			break
-	_assert(not t2_shield, "F21.2c enc_ch1_mist never rolls shield on Turn 2")
-	main.battle.pending_action = "combo"
-	main.battle.enemy_hp = 54
-	main.battle.enemy_shield = 0
-	main.battle._execute_player_turn(1.0, "")
-	await get_tree().create_timer(0.8).timeout
-	_assert(main.battle.enemy_hp <= 14, "F21.2d combo deals >= 40 base damage (remaining enemy_hp=%d)" % main.battle.enemy_hp)
+	_assert(main.battle.enemy_max_hp > sk_need and main.battle.enemy_max_hp <= 13, "F21.2c Ch I boss needs more bursts than a skirmish (%d > %d)" % [main.battle.enemy_max_hp, sk_need])
 	main.battle.visible = false
 	main.world.defne.paused = false
 

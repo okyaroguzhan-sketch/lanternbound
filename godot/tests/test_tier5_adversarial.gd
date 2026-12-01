@@ -101,14 +101,10 @@ func _find_controls_with_font_override(root_node: Node) -> Array[Control]:
 	return found
 
 func _wait_battle_choose_or_end(battle: BattleOverlay, timeout_sec: float = 5.0) -> bool:
-	var deadline := Time.get_ticks_msec() + int(timeout_sec * 1000.0)
-	while Time.get_ticks_msec() < deadline:
-		if not battle.visible:
-			return true
-		if battle.state == BattleOverlay.BattleState.CHOOSE or battle.state == BattleOverlay.BattleState.ENDED:
-			return true
+	var t0 := Time.get_ticks_msec()
+	while battle.visible and battle.state == BattleOverlay.BattleState.FIGHT and float(Time.get_ticks_msec() - t0) / 1000.0 < timeout_sec:
 		await get_tree().process_frame
-	return battle.state == BattleOverlay.BattleState.CHOOSE or battle.state == BattleOverlay.BattleState.ENDED
+	return true
 
 func _get_boss_encounter(ch: Dictionary) -> Dictionary:
 	for enc in ch.get("encounters", []):
@@ -452,141 +448,44 @@ func _t5_adv_05_modal_same_frame_children(main: Node) -> void:
 # T5_ADV_06: All 6 bosses sprites, timing speeds, shield power, AI curves & victory
 # ---------------------------------------------------------------------------
 func _t5_adv_06_boss_diversity_and_ai_curves(main: Node) -> void:
-	print("--- T5_ADV_06: All 6 Bosses Diversity, Speeds, Shields & AI Curves ---")
-	_reset_clean()
-	var chs := ChaptersData.get_all()
-	var seen_sprites := {}
-	var expected_speeds := [1.12, 1.18, 1.24, 1.28, 1.32, 1.36]
-	var expected_shields := [10, 12, 13, 15, 16, 18]
-	var battle: BattleOverlay = main.battle
+	print("--- T5_ADV_06: Light duel suite ---")
+	var dc = load("res://tests/duel_checks.gd").new(self, "T5_ADV_06")
+	await dc.run(main)
 
-	for idx in range(chs.size()):
-		var ch: Dictionary = chs[idx]
-		var enc: Dictionary = _get_boss_encounter(ch)
-		battle.start_encounter(enc, 100.0, 35.0, String(ch["bg"]))
-		await get_tree().process_frame
-		var sp_path := battle.spirit_img.texture.resource_path if battle.spirit_img.texture != null else ""
-		seen_sprites[sp_path] = true
-		_assert(sp_path == String(enc["sprite"]), "T5_ADV_06.%d Boss %s uses sprite %s" % [idx + 1, enc["id"], enc["sprite"]])
-		_assert(is_equal_approx(battle._timing_speed, expected_speeds[idx]), "T5_ADV_06.%d Boss %s _timing_speed == %.2f" % [idx + 1, enc["id"], expected_speeds[idx]])
-		_assert(battle._shield_power == expected_shields[idx], "T5_ADV_06.%d Boss %s _shield_power == %d" % [idx + 1, enc["id"], expected_shields[idx]])
-		_assert(battle.next_intent == "attack", "T5_ADV_06.%d Boss %s opening next_intent == attack" % [idx + 1, enc["id"]])
-		var sk_enc: Dictionary = _get_skirmish_encounter(ch)
-		if not sk_enc.is_empty():
-			battle.start_encounter(sk_enc, 100.0, 35.0, String(ch["bg"]))
-			await get_tree().process_frame
-			_assert(is_equal_approx(battle._timing_speed, 1.08) and battle._shield_power == 8, "T5_ADV_06.%db Skirmish %s uses 1.08 speed & 8 shield" % [idx + 1, sk_enc["id"]])
-
-	_assert(seen_sprites.size() == 6, "T5_ADV_06.7 All 6 bosses have 6 unique spirit_*.png textures")
-
-	# Check hp_ratio <= 0.5 heavy cadence on enc_ch3_gale and enc_ch6_night
-	var enc_gale: Dictionary = _get_boss_encounter(chs[2])
-	battle.start_encounter(enc_gale, 100.0, 35.0, String(chs[2]["bg"]))
-	battle.enemy_hp = int(battle.enemy_max_hp * 0.4)
-	_assert(battle._choose_next_intent(2, false) == "heavy" and battle._choose_next_intent(4, false) == "heavy", "T5_ADV_06.8 enc_ch3_gale low-HP heavy cadence on even turns")
-
-	var enc_night: Dictionary = _get_boss_encounter(chs[5])
-	battle.start_encounter(enc_night, 100.0, 35.0, String(chs[5]["bg"]))
-	battle.enemy_hp = int(battle.enemy_max_hp * 0.4)
-	_assert(battle._choose_next_intent(2, false) == "heavy" and battle._choose_next_intent(4, false) == "heavy", "T5_ADV_06.9 enc_ch6_night low-HP heavy cadence on even turns")
-
-	# Full victory transition via battle_won signal
-	var won_flag := [false]
-	var won_cb := func(_e, _w): won_flag[0] = true
-	battle.battle_won.connect(won_cb, CONNECT_ONE_SHOT)
-	battle.start_encounter(_get_boss_encounter(chs[0]), 100.0, 100.0, String(chs[0]["bg"]))
-	battle.enemy_hp = 1
-	battle.enemy_shield = 0
-	battle._on_action("beam")
-	await get_tree().process_frame
-	battle.timing_pos = 0.5
-	battle._confirm_timing()
-	var ended_ok := await _wait_battle_choose_or_end(battle, 5.0)
-	_assert(ended_ok and battle.state == BattleOverlay.BattleState.ENDED and battle.btn_continue.visible, "T5_ADV_06.10 Boss defeat enters ENDED with btn_continue visible")
-	battle.btn_continue.emit_signal("pressed")
-	await get_tree().process_frame
-	if main.storybook.visible:
-		main.storybook._close()
-	await get_tree().process_frame
-	_assert(won_flag[0] and not battle.visible, "T5_ADV_06.11 btn_continue emits battle_won and hides BattleOverlay")
-
-# ---------------------------------------------------------------------------
-# T5_ADV_07: Multi-retry consistency & 8-turn shelter stall bound
-# ---------------------------------------------------------------------------
 func _t5_adv_07_multi_retry_and_shelter_stall(main: Node) -> void:
-	print("--- T5_ADV_07: Multi-Retry & 8-Turn Shelter Stall Bound ---")
-	_reset_clean()
-	var ch3: Dictionary = ChaptersData.get_all()[3]
-	var enc: Dictionary = _get_boss_encounter(ch3)
-	var battle: BattleOverlay = main.battle
-	battle.start_encounter(enc, 60.0, 20.0, String(ch3["bg"]))
-	await get_tree().process_frame
-
-	# 2 consecutive defeats + retries must preserve entry_warmth/bond (72 each time)
-	for r_idx in range(2):
-		battle.player_hp = 0
-		battle.state = BattleOverlay.BattleState.ENDED
-		battle.actions_grid.visible = false
-		battle.result_box.visible = true
-		battle.btn_continue.visible = false
-		battle.btn_retry.visible = true
-		battle.btn_retry.emit_signal("pressed")
+	print("--- T5_ADV_07: Duel retry loop ---")
+	GameState.set_difficulty("challenge")
+	var ch: Dictionary = ChaptersData.get_all()[0]
+	var b: BattleOverlay = main.battle
+	for r in range(3):
+		b.start_encounter(ch["encounters"][0], 65.0, 35.0, String(ch["bg"]), r > 0)
 		await get_tree().process_frame
-		_assert(battle.player_hp == 72 and battle.state == BattleOverlay.BattleState.CHOOSE, "T5_ADV_07.%d Retry %d restores player_hp == 72" % [r_idx + 1, r_idx + 1])
+		while b.state == BattleOverlay.BattleState.FIGHT:
+			b._spawn_orb()
+			b._orb_hits_eylul(b._orbs.size() - 1)
+	_assert(b.btn_retry.visible and b.entry_warmth == 65.0, "T5_ADV_07 three lost duels keep the original entry light for retry")
+	b.btn_retry.emit_signal("pressed")
+	await get_tree().process_frame
+	_assert(b.state == BattleOverlay.BattleState.FIGHT, "T5_ADV_07 retry resumes the duel")
+	b.visible = false
+	b._clear_orbs()
 
-	# 8-turn shelter spam must net-lose HP (SHELTER_HEALS = [14, 7, 3, 0])
-	for t_i in range(8):
-		if battle.state != BattleOverlay.BattleState.CHOOSE:
-			break
-		battle._on_action("shelter")
-		await _wait_battle_choose_or_end(battle, 5.0)
-	_assert(battle.shelter_streak == 8, "T5_ADV_07.3 shelter_streak reached 8")
-	_assert(battle.player_hp < 72, "T5_ADV_07.4 8-turn shelter spam net-loses HP (< 72, actual=%d)" % battle.player_hp)
-	battle.visible = false
-
-# ---------------------------------------------------------------------------
-# T5_ADV_08: BattleOverlay._execute_player_turn() async coroutine cancellation
-# ---------------------------------------------------------------------------
 func _t5_adv_08_battle_coroutine_cancellation(main: Node) -> void:
-	print("--- T5_ADV_08: Battle Async Coroutine Cancellation ---")
-	_reset_clean()
-	main._setup_chapter(0, false)
+	print("--- T5_ADV_08: Duel interrupted mid-fight ---")
+	var ch: Dictionary = ChaptersData.get_all()[1]
+	var b: BattleOverlay = main.battle
+	b.start_encounter(ch["encounters"][0], 100.0, 35.0, String(ch["bg"]))
+	b._spawn_cd = 0.0
+	for _i in range(40):
+		await get_tree().process_frame
+	main._setup_chapter(2, false)
 	await get_tree().process_frame
-	var ch0: Dictionary = main.chapter
-	var battle: BattleOverlay = main.battle
+	_assert(not b.visible, "T5_ADV_08 loading a chapter closes an open duel")
+	b._clear_orbs()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_assert(b._orbs.is_empty(), "T5_ADV_08 no orbs left after the duel closed")
 
-	# Case A: Close battle mid-ANIMATING
-	battle.start_encounter(ch0["encounters"][0], 100.0, 35.0, String(ch0["bg"]))
-	await get_tree().process_frame
-	battle._on_action("beam")
-	await get_tree().process_frame
-	battle.timing_pos = 0.5
-	battle._confirm_timing()
-	_assert(battle.state == BattleOverlay.BattleState.ANIMATING, "T5_ADV_08a Entered ANIMATING state")
-	await get_tree().process_frame
-	battle.visible = false
-	main.world.defne.paused = false
-	await get_tree().create_timer(0.8).timeout
-	_assert(not main.world.defne.paused, "T5_ADV_08b Mid-await battle hide does not corrupt defne.paused")
-
-	# Case B: Re-start encounter mid-ANIMATING after hiding
-	battle.start_encounter(ch0["encounters"][0], 100.0, 35.0, String(ch0["bg"]))
-	await get_tree().process_frame
-	battle._on_action("bark")
-	await get_tree().process_frame
-	battle.timing_pos = 0.5
-	battle._confirm_timing()
-	await get_tree().process_frame
-	battle.visible = false
-	await get_tree().process_frame
-	battle.start_encounter(ch0["encounters"][0], 95.0, 35.0, String(ch0["bg"]))
-	await get_tree().create_timer(0.8).timeout
-	_assert(battle.state == BattleOverlay.BattleState.CHOOSE and battle.player_hp == 95, "T5_ADV_08c Restart after cancelled coroutine stays in clean CHOOSE state")
-	battle.visible = false
-
-# ---------------------------------------------------------------------------
-# T5_ADV_09: Coyote time, jump buffer, and all 7 one-way ledges
-# ---------------------------------------------------------------------------
 func _t5_adv_09_coyote_buffer_and_all_ledges(main: Node) -> void:
 	print("--- T5_ADV_09: Coyote Time, Jump Buffer & All 7 One-Way Ledges ---")
 	_reset_clean()
@@ -1589,144 +1488,31 @@ func _t5_adv_20_ch3_ch5_ch6_edge_transitions(main: Node) -> void:
 # T5_ADV_21 (Group 5): BattleOverlay mobile parry, echo_mimic, timing auto & races
 # ---------------------------------------------------------------------------
 func _t5_adv_21_combat_parry_echo_and_races(main: Node) -> void:
-	print("--- T5_ADV_21: Combat Mobile Parry, Echo Mimic & Async Races ---")
-	_reset_clean()
-	GameState.full_unlocked = true
-	var battle: BattleOverlay = main.battle
-	var chs := ChaptersData.get_all()
-	var ch0: Dictionary = chs[0]
-	var win := get_tree().root.get_window()
-	var orig_sz := win.size
+	print("--- T5_ADV_21: Duel input races ---")
+	var ch: Dictionary = ChaptersData.get_all()[0]
+	var b: BattleOverlay = main.battle
+	b.start_encounter(ch["encounters"][0], 100.0, 35.0, String(ch["bg"]))
+	await get_tree().process_frame
+	b._do_jump()
+	var jt: float = b._jump_t
+	b._do_jump()
+	_assert(b._jump_t == jt, "T5_ADV_21 double jump press in a duel is ignored mid-air")
+	b._light_cd = 0.0
+	b._do_light()
+	var cd: float = b._light_cd
+	b._do_light()
+	_assert(b._light_cd == cd and cd > 0.0, "T5_ADV_21 Light has a short cooldown against tap spam")
+	while b.state == BattleOverlay.BattleState.FIGHT:
+		b._spawn_orb()
+		var o: Dictionary = b._orbs[b._orbs.size() - 1]
+		o["kind"] = "mist"
+		b._on_orb_pressed(o["node"])
+	var hp_after: int = b.player_hp
+	b._spawn_orb()
+	_assert(b.player_hp == hp_after and b._orbs.is_empty() or b.state == BattleOverlay.BattleState.RESULT, "T5_ADV_21 no damage after the duel is won")
+	b.visible = false
+	b._clear_orbs()
 
-	# 1. parry_btn.pressed triggers _parry_succeeded & -60% damage
-	seed(42)
-	battle.start_encounter({"id": "enc_test_parry", "is_boss": true, "mechanic": "mist", "max_hp": 100, "atk_min": 20, "atk_max": 20, "name_key": "spirit.ch1.name", "desc_key": "spirit.ch1.desc"}, 100.0, 35.0, String(ch0["bg"]))
-	await get_tree().process_frame
-	battle._on_action("shelter")
-	var pw_wait := Time.get_ticks_msec() + 2500
-	while not battle._parry_window_active and Time.get_ticks_msec() < pw_wait:
-		await get_tree().process_frame
-	_assert(battle._parry_window_active and battle.parry_btn.visible, "T5_ADV_21a parry_btn visible during active parry window")
-	battle.parry_btn.emit_signal("pressed")
-	_assert(battle._parry_succeeded, "T5_ADV_21b parry_btn.pressed sets _parry_succeeded == true")
-	await _wait_battle_choose_or_end(battle, 4.0)
-	_assert(battle._last_enemy_dmg == 2, "T5_ADV_21c Shelter (0.35x) + Parry (0.35x) reduces 20 dmg to 2 (%d)" % battle._last_enemy_dmg)
-
-	# 2. InputEventScreenTouch on arena_stage at 1280x720 AND 390x844
-	for vp_sz in [Vector2i(1280, 720), Vector2i(390, 844)]:
-		win.size = vp_sz
-		await get_tree().process_frame
-		await get_tree().process_frame
-		battle.start_encounter(_get_boss_encounter(ch0), 100.0, 35.0, String(ch0["bg"]))
-		await get_tree().process_frame
-		battle._on_action("shelter")
-		var w_end := Time.get_ticks_msec() + 2500
-		while not battle._parry_window_active and Time.get_ticks_msec() < w_end:
-			await get_tree().process_frame
-		var touch_pos: Vector2 = battle.arena_stage.get_global_rect().get_center()
-		var ev_p := InputEventScreenTouch.new()
-		ev_p.index = 0
-		ev_p.pressed = true
-		ev_p.position = get_tree().root.get_final_transform() * touch_pos
-		Input.parse_input_event(ev_p)
-		var ev_r := InputEventScreenTouch.new()
-		ev_r.index = 0
-		ev_r.pressed = false
-		ev_r.position = ev_p.position
-		Input.parse_input_event(ev_r)
-		await get_tree().process_frame
-		_assert(battle._parry_succeeded, "T5_ADV_21d InputEventScreenTouch on arena_stage parries at %s" % str(vp_sz))
-		await _wait_battle_choose_or_end(battle, 4.0)
-	win.size = orig_sz
-	await get_tree().process_frame
-
-	# 3. echo_mimic repeat: +5 shield & 1.20x _echo_empowered dmg
-	var enc_echo := _get_boss_encounter(chs[4]).duplicate(true)
-	enc_echo["atk_min"] = 20
-	enc_echo["atk_max"] = 20
-	battle.start_encounter(enc_echo, 100.0, 35.0, String(chs[4]["bg"]))
-	await get_tree().process_frame
-	battle.set("enemy_shield", 0)
-	battle._on_action("beam")
-	await get_tree().process_frame
-	battle.timing_pos = 0.5
-	battle._confirm_timing()
-	await _wait_battle_choose_or_end(battle, 4.0)
-	var t1_dmg := battle._last_enemy_dmg
-	battle.enemy_shield = 0
-	battle.next_intent = "attack"
-	battle._on_action("beam")
-	await get_tree().process_frame
-	battle.timing_pos = 0.5
-	battle._confirm_timing()
-	await _wait_battle_choose_or_end(battle, 4.0)
-	_assert(battle._echo_empowered and battle.enemy_shield >= 5 and battle._last_enemy_dmg > t1_dmg, "T5_ADV_21e echo_mimic repeat grants +5 shield (%d) & 1.20x dmg (%d -> %d)" % [battle.enemy_shield, t1_dmg, battle._last_enemy_dmg])
-
-	# 4. timing_elapsed >= 2.2s auto-confirm
-	battle.start_encounter(_get_boss_encounter(ch0), 100.0, 35.0, String(ch0["bg"]))
-	await get_tree().process_frame
-	battle._on_action("beam")
-	await get_tree().process_frame
-	battle.timing_elapsed = 2.19
-	battle._process(0.05)
-	_assert(battle.state != BattleOverlay.BattleState.TIMING, "T5_ADV_21f timing_elapsed >= 2.2s auto-confirms timing")
-	battle.visible = false
-	await get_tree().process_frame
-
-	# 5. Parry counter-spark triggers phase2_enrage at <= 50% HP
-	var enc_night := _get_boss_encounter(chs[5])
-	battle.start_encounter(enc_night, 100.0, 35.0, String(chs[5]["bg"]))
-	await get_tree().process_frame
-	battle.enemy_hp = int(battle.enemy_max_hp * 0.5) + 3
-	battle.enemy_shield = 0
-	battle._on_action("shelter")
-	var w_p2 := Time.get_ticks_msec() + 2500
-	while not battle._parry_window_active and Time.get_ticks_msec() < w_p2:
-		await get_tree().process_frame
-	battle.parry_btn.emit_signal("pressed")
-	await _wait_battle_choose_or_end(battle, 4.0)
-	_assert(battle._phase2_triggered and battle.enemy_hp <= int(battle.enemy_max_hp * 0.5), "T5_ADV_21g Parry counter-spark triggers phase2_enrage (hp=%d)" % battle.enemy_hp)
-
-	# 6. Mid-Phase-2 hide cleanup (0 orphans)
-	battle.visible = false
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_assert(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == 0, "T5_ADV_21h Mid-Phase-2 hide leaves 0 orphan nodes")
-
-	# 7. Lethal parry enters ENDED with btn_retry.visible
-	battle.start_encounter(_get_boss_encounter(ch0), 60.0, 35.0, String(ch0["bg"]))
-	await get_tree().process_frame
-	battle.player_hp = 2
-	battle._on_action("beam")
-	await get_tree().process_frame
-	battle.timing_pos = 0.0
-	battle._confirm_timing()
-	var w_lp := Time.get_ticks_msec() + 2500
-	while not battle._parry_window_active and Time.get_ticks_msec() < w_lp:
-		await get_tree().process_frame
-	battle.parry_btn.emit_signal("pressed")
-	await _wait_battle_choose_or_end(battle, 4.0)
-	_assert(battle.player_hp == 0 and battle.state == BattleOverlay.BattleState.ENDED and battle.btn_retry.visible and not battle.btn_continue.visible, "T5_ADV_21i Lethal parry enters ENDED with btn_retry visible")
-
-	# 8. Counter-spark killing double_strike boss on Hit 1 skips Hit 2 & enters ENDED with btn_continue
-	var enc_ds := _get_boss_encounter(chs[3])
-	battle.start_encounter(enc_ds, 100.0, 35.0, String(chs[3]["bg"]))
-	await get_tree().process_frame
-	battle.enemy_hp = 2
-	battle.enemy_shield = 0
-	battle._on_action("shelter")
-	var w_ds := Time.get_ticks_msec() + 2500
-	while not battle._parry_window_active and Time.get_ticks_msec() < w_ds:
-		await get_tree().process_frame
-	battle.parry_btn.emit_signal("pressed")
-	await _wait_battle_choose_or_end(battle, 4.0)
-	_assert(battle.enemy_hp == 0 and battle.state == BattleOverlay.BattleState.ENDED and battle.btn_continue.visible and not battle.btn_retry.visible, "T5_ADV_21j Counter-spark kill on double_strike Hit 1 enters ENDED with btn_continue")
-	battle.visible = false
-	await get_tree().process_frame
-
-# ---------------------------------------------------------------------------
-# T5_ADV_22 (Group 6): Ch III 75% star boundary, 5-VP R1-R4 HUD + btn_pause, UI edges
-# ---------------------------------------------------------------------------
 func _t5_adv_22_stars_boundary_hud_5vp_and_ui_edges(main: Node) -> void:
 	print("--- T5_ADV_22: Ch III 75% Stars Boundary, 5-Viewport R1-R4 HUD & UI Edges ---")
 	_reset_clean()
@@ -1974,22 +1760,15 @@ func _t5_adv_23_ch1_overhaul_depth(main: Node) -> void:
 	var boss_enc: Dictionary = ch["encounters"][2]
 	main.battle.start_encounter(boss_enc, 100.0, 60.0, String(ch["bg"]))
 	await get_tree().process_frame
-	_assert(main.battle.player_max_hp == 112 and main.battle._active_mechanic == "phase2_enrage", "T5_ADV_23r Shield upgrade boosts battle max_hp to 112 and Ch I Boss uses phase2_enrage")
-	main.battle.pending_action = "beam"
-	main.battle.state = BattleOverlay.BattleState.TIMING
-	main.battle.timing_pos = 0.25
-	main.battle.enemy_shield = 0
-	var hp_before_glance: int = main.battle.enemy_hp
-	main.battle._confirm_timing()
-	await get_tree().create_timer(0.65).timeout
-	var glance_dmg: int = hp_before_glance - main.battle.enemy_hp
-	_assert(glance_dmg >= 11 and glance_dmg <= 18, "T5_ADV_23s Challenge glancing timing applies 0.75x Glancing Blow (dmg=%d)" % glance_dmg)
-
-	if await _wait_battle_choose_or_end(main.battle, 3.0):
-		main.battle._phase2_triggered = false
-		main.battle.enemy_hp = int(main.battle.enemy_max_hp * 0.4)
-		await main.battle._check_phase2_enrage(main.battle._encounter_seq)
-		_assert(main.battle._phase2_triggered, "T5_ADV_23t Ch I Mist Boss triggers Phase 2 Enrage at <= 50% HP")
+	_assert(main.battle.player_max_hp == 112 and bool(boss_enc.get("is_boss", false)), "T5_ADV_23r Shield upgrade boosts duel light to 112 for the Ch I boss")
+	var vs23: Vector2 = main.battle.root.get_viewport_rect().size
+	while main.battle.state == BattleOverlay.BattleState.FIGHT and main.battle.enemy_hp > main.battle.enemy_max_hp / 2:
+		main.battle._spawn_orb()
+		var o23: Dictionary = main.battle._orbs[main.battle._orbs.size() - 1]
+		o23["kind"] = "mist"
+		o23["x"] = vs23.x * 0.6
+		main.battle._on_orb_pressed(o23["node"])
+	_assert(main.battle._phase2_triggered, "T5_ADV_23t Ch I Mist Boss gets angry at <= 50% mist")
 
 	main.battle.visible = false
 	main.battle._cleanup_transient_state()
@@ -2043,35 +1822,26 @@ func _t5_adv_24_ch1_sprint2_polish(main: Node) -> void:
 		min_vis_y = minf(min_vis_y, poy.visual_root.position.y)
 	_assert(min_vis_y >= -115.0 and absf(poy.visual_root.position.y) < 12.0, "T5_ADV_24c Poyraz stays bounded and settles grounded after 120 idle frames (min_y=%.1f, end_y=%.1f)" % [min_vis_y, poy.visual_root.position.y])
 
-	# 4. Challenge true MISS vs Story Glancing blow
+	# 4. Challenge vs Story: a hit dims the light more in Challenge
 	GameState.set_difficulty("challenge")
 	var sk_enc: Dictionary = ch["encounters"][0]
 	main.battle.start_encounter(sk_enc, 100.0, 35.0, String(ch["bg"]))
 	await get_tree().process_frame
-	main.battle.enemy_shield = 0
-	var hp_miss0: int = main.battle.enemy_hp
-	var bond_miss0: int = main.battle.bond_charges
-	main.battle.pending_action = "beam"
-	main.battle.state = BattleOverlay.BattleState.TIMING
-	main.battle.timing_pos = 0.0
-	main.battle._confirm_timing()
-	await _wait_battle_choose_or_end(main.battle, 3.5)
-	_assert(main.battle.enemy_hp == hp_miss0 and main.battle.bond_charges == bond_miss0, "T5_ADV_24d.1 Challenge timing_pos=0.0 triggers true MISS (0 dmg, 0 bond)")
-
+	var hp_c0: int = main.battle.player_hp
+	main.battle._spawn_orb()
+	main.battle._orb_hits_eylul(main.battle._orbs.size() - 1)
+	var dmg_c: int = hp_c0 - main.battle.player_hp
 	GameState.set_difficulty("story")
 	main.battle.start_encounter(sk_enc, 100.0, 35.0, String(ch["bg"]))
 	await get_tree().process_frame
-	main.battle.enemy_shield = 0
-	var hp_st0: int = main.battle.enemy_hp
-	main.battle.pending_action = "beam"
-	main.battle.state = BattleOverlay.BattleState.TIMING
-	main.battle.timing_pos = 0.0
-	main.battle._confirm_timing()
-	await _wait_battle_choose_or_end(main.battle, 3.5)
-	_assert(main.battle.enemy_hp < hp_st0, "T5_ADV_24d.2 Story timing_pos=0.0 still deals forgiving glancing damage")
+	var hp_s0: int = main.battle.player_hp
+	main.battle._spawn_orb()
+	main.battle._orb_hits_eylul(main.battle._orbs.size() - 1)
+	var dmg_s: int = hp_s0 - main.battle.player_hp
+	_assert(dmg_c > dmg_s and dmg_s > 0, "T5_ADV_24d Challenge hits harder than Story (%d vs %d)" % [dmg_c, dmg_s])
 	GameState.set_difficulty("challenge")
 	main.battle.visible = false
-	main.battle._cleanup_transient_state()
+	main.battle._clear_orbs()
 	defne.paused = false
 
 	# 5. Story Card non-blocking display & fonts >= 16px
@@ -2101,61 +1871,25 @@ func _t5_adv_24_ch1_sprint2_polish(main: Node) -> void:
 # T5_ADV_25: 8 Fener Muhurleri (Seals), Storm Mode, Lock-Break Stun & Ch.VI 3-Phase Boss
 # ---------------------------------------------------------------------------
 func _t5_adv_25_seals_storm_locks_phase3(main: Node) -> void:
-	print("--- T5_ADV_25: Seals, Storm Mode, Lock-Break Stun & Ch.VI Phase 3 ---")
-	_reset_clean()
-
-	_assert(GameState.SEAL_CATALOG.size() == 8, "T5_ADV_25a SEAL_CATALOG has 8 distinct seals")
-	GameState.add_amber_sparks(50)
-	_assert(GameState.buy_seal("steady_flame") and GameState.has_unlocked_seal("steady_flame"), "T5_ADV_25b buy_seal unlocks steady_flame")
-	_assert(GameState.toggle_equip_seal("sharp_dawn") and GameState.toggle_equip_seal("steady_flame"), "T5_ADV_25c Two seals equip up to base slot limit")
-	_assert(not GameState.toggle_equip_seal("poyraz_guard") and GameState.equipped_seals.size() == 2, "T5_ADV_25d 3rd seal blocked when base slots (2) full")
-
-	GameState.set_storm_mode(true)
-	_assert(GameState.storm_mode and (GameState.difficulty == "challenge" or GameState.difficulty == "story"), "T5_ADV_25e storm_mode toggles independently without mutating difficulty")
-	GameState.equipped_seals.clear()
+	print("--- T5_ADV_25: Storm mode and upgrades in the duel ---")
+	var ch: Dictionary = ChaptersData.get_all()[0]
+	var b: BattleOverlay = main.battle
+	GameState.set_difficulty("challenge")
 	GameState.storm_mode = false
-	GameState.load_data()
-	_assert(GameState.has_equipped_seal("sharp_dawn") and GameState.has_equipped_seal("steady_flame") and GameState.storm_mode, "T5_ADV_25f Seals & storm_mode persist across save/load roundtrip")
+	b.start_encounter(ch["encounters"][2], 100.0, 35.0, String(ch["bg"]))
+	var base_mist: int = b.enemy_max_hp
+	GameState.storm_mode = true
+	b.start_encounter(ch["encounters"][2], 100.0, 35.0, String(ch["bg"]))
+	_assert(b.enemy_max_hp == base_mist + 2, "T5_ADV_25 storm mode adds mist in Challenge")
+	GameState.storm_mode = false
+	GameState.upgrades["flame"] = 2
+	GameState.upgrades["poyraz"] = 2
+	b.start_encounter(ch["encounters"][2], 100.0, 35.0, String(ch["bg"]))
+	_assert(b.enemy_max_hp == maxi(4, base_mist - 2) and b._poyraz_max_cd < 9.0, "T5_ADV_25 flame/poyraz upgrades shorten the duel")
+	GameState.upgrades = {"flame": 0, "poyraz": 0, "shield": 0}
+	b.visible = false
+	b._clear_orbs()
 
-	GameState.full_unlocked = true
-	main._setup_chapter(5, false)
-	await get_tree().process_frame
-	var ch6: Dictionary = main.chapter
-	var boss6: Dictionary = ch6["encounters"][2]
-	GameState.unlock_seal("keeper_resolve")
-	GameState.equipped_seals.assign(["keeper_resolve"])
-	GameState.set_storm_mode(true)
-	main.battle.start_encounter(boss6, 100.0, 20.0, String(ch6["bg"]))
-	await get_tree().process_frame
-	var expected_storm_hp := int(round(float(int(boss6["max_hp"])) * 1.20))
-	_assert(main.battle.enemy_max_hp == expected_storm_hp and main.battle.bond_charges == 3, "T5_ADV_25g Storm Mode scales enc_ch6_night HP to %d and keeper_resolve grants 3 bond charges" % expected_storm_hp)
-
-	main.battle.enemy_locks.assign(["beam", "bark"])
-	main.battle.enemy_stunned = false
-	main.battle._try_break_lock("beam")
-	_assert(main.battle.enemy_locks.size() == 1 and not main.battle.enemy_stunned, "T5_ADV_25h.1 First matching lock break leaves 1 lock")
-	main.battle._try_break_lock("bark")
-	_assert(main.battle.enemy_locks.is_empty() and main.battle.enemy_stunned, "T5_ADV_25h.2 Breaking final lock sets enemy_stunned=true")
-
-	var hp_before_stun: int = main.battle.player_hp
-	await main.battle._execute_enemy_turn(false, false, 1.0, main.battle._encounter_seq)
-	_assert(main.battle.player_hp == hp_before_stun and not main.battle.enemy_stunned, "T5_ADV_25i Stunned enemy skips attack turn with 0 player damage")
-
-	main.battle._phase2_triggered = true
-	main.battle._phase3_triggered = false
-	main.battle.enemy_hp = int(float(main.battle.enemy_max_hp) * 0.20)
-	await main.battle._check_phase2_enrage(main.battle._encounter_seq)
-	_assert(main.battle._phase3_triggered and main.battle.enemy_locks.size() == 3, "T5_ADV_25j enc_ch6_night triggers Phase 3 Dawn Core <= 25%% HP with 3 locks")
-
-	main.battle.visible = false
-	main.battle._cleanup_transient_state()
-	main.world.defne.paused = false
-	GameState.set_storm_mode(false)
-	GameState.equipped_seals.clear()
-
-# ---------------------------------------------------------------------------
-# T5_ADV_26: Ch.II-VI Master Expansion — 13 Sprites, Physics, Lengths, Encounters & i18n
-# ---------------------------------------------------------------------------
 func _t5_adv_26_ch2_to_ch6_expansion(main: Node) -> void:
 	print("--- T5_ADV_26: Ch.II-VI Expansion Assets, Physics, Encounters & i18n ---")
 	_reset_clean()

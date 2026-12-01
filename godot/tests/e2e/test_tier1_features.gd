@@ -1283,7 +1283,7 @@ func _t1_i18n_05(h: Variant) -> void:
 	h.tap_control(hud.get("btn_lang"))
 	await h.step_frames(2)
 	h.assert_eq(String(hud.get("title_btn_play").get("text")), "Begin the Walk", "HUD title button refreshed to EN")
-	h.assert_contains(String(battle.get("badge_lbl").get("text")), "Lantern Encounter", "Open BattleOverlay live-refreshed to EN (F21)")
+	h.assert_contains(String(battle.get("badge_lbl").get("text")), "Light Duel", "Open BattleOverlay live-refreshed to EN (F21)")
 
 # ---------------------------------------------------------------------------
 # Area 14: Mobile Controls, Safe Area, Pause, StoreService, Export & VRAM
