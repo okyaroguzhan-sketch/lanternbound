@@ -7,6 +7,8 @@ var hud: HudOverlay
 var battle: BattleOverlay
 var storybook: StorybookOverlay
 var interior: InteriorOverlay
+var lantern_raised := true
+var _lantern_hint_shown := false
 var _relic_hinted: Dictionary = {}
 var _relic_intro_shown := false
 
@@ -126,6 +128,15 @@ func _ready() -> void:
 	storybook = StorybookOverlay.new()
 	add_child(storybook)
 
+	if not InputMap.has_action("lantern"):
+		InputMap.add_action("lantern")
+		var kq := InputEventKey.new()
+		kq.physical_keycode = KEY_Q
+		InputMap.action_add_event("lantern", kq)
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = JOY_BUTTON_RIGHT_SHOULDER
+		InputMap.action_add_event("lantern", jb)
+
 	interior = InteriorOverlay.new()
 	add_child(interior)
 	interior.visibility_changed.connect(_sync_external_blocking)
@@ -140,6 +151,7 @@ func _ready() -> void:
 	world.encounter_triggered.connect(_on_encounter_triggered)
 	world.risk_shrine_claimed.connect(_on_risk_shrine_claimed)
 	world.relic_picked.connect(_on_relic_picked)
+	world.trail_spark.connect(_on_trail_spark)
 
 	battle.battle_won.connect(_on_battle_won)
 	battle.visibility_changed.connect(_sync_external_blocking)
@@ -569,6 +581,9 @@ func _setup_chapter(idx: int, in_title: bool, stage: int = 0) -> void:
 
 	world.load_chapter(chapter)
 	world.set_phase2_arena(false)
+	# On foot the lantern starts lowered: the player raises it when it is needed.
+	_lantern_hint_shown = false
+	set_lantern(bool(chapter.get("lantern_default", String(chapter.get("mode", "")) != "walk")), false)
 	if world.defne.has_signal("oar_stroke") and not world.defne.oar_stroke.is_connected(_on_oar_stroke):
 		world.defne.oar_stroke.connect(_on_oar_stroke)
 	world.defne.jumped.connect(func():
@@ -1102,7 +1117,7 @@ func _nearest_switch() -> Dictionary:
 	for sw in chapter.get("switches", []):
 		var sw_id := String(sw.get("id", ""))
 		if world.switch_nodes.has(sw_id) and not bool(world.switch_nodes[sw_id].get("activated", false)):
-			if absf(px - float(sw.get("x", 0.0))) <= 3.2:
+			if absf(px - float(sw.get("x", 0.0))) <= float(sw.get("send_radius", 3.2)):
 				return sw
 	return {}
 
@@ -1227,6 +1242,9 @@ func _on_interact() -> void:
 		return
 
 	var sw := _nearest_switch()
+	if not sw.is_empty() and String(sw.get("by", "")) == "poyraz":
+		_send_poyraz_to_switch(sw)
+		return
 	if not sw.is_empty():
 		var sw_id := String(sw["id"])
 		world.activate_switch(sw_id)
@@ -1380,7 +1398,9 @@ func _trigger_whistle() -> void:
 				brace_timer = 2.8
 				lodos_braced = true
 		var sw := _nearest_switch()
-		if not sw.is_empty() and (best_dig.is_empty() or absf(float(sw["x"]) - px) <= best_dig_d):
+		if not sw.is_empty() and String(sw.get("by", "")) == "poyraz":
+			_send_poyraz_to_switch(sw)
+		elif not sw.is_empty() and (best_dig.is_empty() or absf(float(sw["x"]) - px) <= best_dig_d):
 			world.activate_switch(String(sw["id"]))
 			Audio.play_chime()
 			hud.show_toast(I18n.tr_text("toast.gate_opened"))
@@ -1499,6 +1519,7 @@ func _process(delta: float) -> void:
 	_sea_hazard_warning()
 	_sneak_hint()
 	_relic_hints()
+	_lantern_tick(delta)
 	var frame_now_usec := Time.get_ticks_usec()
 	if _prev_tick_usec > 0 and _measure_frames_left > 0 and _measure_target_key != "":
 		var frame_ms := float(frame_now_usec - _prev_tick_usec) / 1000.0
@@ -1660,7 +1681,7 @@ func _process(delta: float) -> void:
 	if prompt == "" and not _nearest_choice().is_empty():
 		prompt = String(_nearest_choice().get("label_key", "prompt.choice"))
 	if prompt == "" and not _nearest_switch().is_empty():
-		prompt = "prompt.switch"
+		prompt = "prompt.poyraz_task" if String(_nearest_switch().get("by", "")) == "poyraz" else "prompt.switch"
 	if prompt == "" and not _nearest_dig_spot().is_empty():
 		prompt = "prompt.dig"
 	if prompt == "" and not _nearest_scent_clue().is_empty():
@@ -1669,7 +1690,7 @@ func _process(delta: float) -> void:
 		prompt = "prompt.camp_upgrade"
 	if prompt == "" and mode == "lighthouse" and (bool(lodos_state.get("warning", false)) or bool(lodos_state.get("active", false))) and not bool(lodos_state.get("sheltered", false)) and brace_timer <= 0.0:
 		prompt = "prompt.brace"
-	if prompt == "" and world.poyraz.visible and idle_time > 1.4 and pet_cooldown <= 0.0 and bond < 100.0 and absf(world.defne.position.x - world.poyraz.position.x) < 130.0:
+	if prompt == "" and world.poyraz.visible and idle_time > 2.5 and pet_cooldown <= 0.0 and bond < 70.0 and absf(world.defne.position.x - world.poyraz.position.x) < 130.0:
 		prompt = "prompt.pet"
 
 	hud.update_hud(
@@ -1823,3 +1844,72 @@ func _enter_house(h: Dictionary) -> void:
 	world.defne.velocity = Vector2.ZERO
 	Audio.play_page_turn()
 	interior.open(String(h.get("room", h["id"])), relic, found)
+
+# ---------------------------------------------------------------------------
+# Lantern: lowered by default on foot; raising it reveals hidden planks and relics,
+# makes light-shy thorns shrink back, but slowly burns warmth. Lowered, warmth recovers a little.
+# ---------------------------------------------------------------------------
+func lantern_toggle_allowed() -> bool:
+	return String(chapter.get("mode", "")) == "walk"
+
+func set_lantern(v: bool, feedback: bool = true) -> void:
+	lantern_raised = v
+	if world != null:
+		world.set_lantern_raised(v)
+	if hud != null and hud.has_method("set_lantern_state"):
+		hud.set_lantern_state(v, lantern_toggle_allowed())
+	if feedback:
+		if v:
+			Audio.play_chime()
+		else:
+			Audio.play_page_turn()
+		GameState.haptic(18)
+
+func _lantern_tick(delta: float) -> void:
+	if world == null or world.defne == null or chapter.is_empty():
+		return
+	if Input.is_action_just_pressed("lantern") and lantern_toggle_allowed() and not world.defne.paused and not chapter_ended:
+		set_lantern(not lantern_raised)
+	if world.defne.paused or chapter_ended or not lantern_toggle_allowed():
+		return
+	if lantern_raised:
+		var floor_w := 20.0 if GameState.is_story_mode() else 8.0
+		warmth = maxf(floor_w, warmth - 0.9 * delta) if warmth > floor_w else warmth
+	elif warmth < 70.0 and GameState.is_story_mode():
+		warmth = minf(70.0, warmth + 1.2 * delta)
+	if not _lantern_hint_shown and not lantern_raised and chapter.has("lantern_hint_x") and world.defne.get_progress_x() >= float(chapter["lantern_hint_x"]):
+		_lantern_hint_shown = true
+		hud.show_caption(I18n.tr_text("hint.lantern"))
+
+var _poyraz_task_busy := false
+
+# Poyraz squeezes where Eylül cannot (under a gate, through a crack) and pulls the lever.
+func _send_poyraz_to_switch(sw: Dictionary) -> void:
+	if _poyraz_task_busy or world == null or world.poyraz == null:
+		return
+	_poyraz_task_busy = true
+	var sw_id := String(sw["id"])
+	var ch_id := String(chapter["id"])
+	world.poyraz.dig_at(float(sw["x"]) * ChaptersData.WORLD_SCALE)
+	world.poyraz.bark()
+	Audio.play_bark()
+	GameState.haptic(24)
+	hud.show_toast(I18n.tr_text("toast.poyraz_task"))
+	await get_tree().create_timer(1.6).timeout
+	_poyraz_task_busy = false
+	if world == null or chapter.is_empty() or String(chapter["id"]) != ch_id:
+		return
+	world.activate_switch(sw_id)
+	Audio.play_chime()
+	bond = minf(100.0, bond + 6.0)
+	hud.show_toast(I18n.tr_text("toast.gate_opened"))
+	if sw_id == "sw_ch1_1":
+		_maybe_show_story_card("sw_ch1_1", "res://assets/ch1/ancient_switch.png")
+
+func _on_trail_spark(done: bool) -> void:
+	Audio.play_collect()
+	warmth = minf(100.0, warmth + 1.0)
+	if done:
+		bond = minf(100.0, bond + 5.0)
+		_sync_bond_aura(true)
+		hud.show_toast(I18n.tr_text("toast.trail_done"))

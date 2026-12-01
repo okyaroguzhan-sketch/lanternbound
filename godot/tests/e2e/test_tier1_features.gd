@@ -1666,6 +1666,8 @@ func _t1_r2_02(h: Variant) -> void:
 	await h.step_frames(2)
 	await h.tap_action("interact", 2)
 	await h.step_frames(2)
+	# The Ch I gate is opened by Poyraz, who runs to the lever: give him a moment.
+	await h.wait_until(func(): return not bool(w.call("is_gate_blocking", gate_x)), 3.0)
 	h.assert_false(bool(w.call("is_gate_blocking", gate_x)), "Switch opens stone gate")
 	h.assert_eq(String(hud.get("toast_lbl").get("text")), h.tr_text("toast.gate_opened"), "Gate opened toast shown")
 

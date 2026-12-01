@@ -74,6 +74,8 @@ static func get_all() -> Array[Dictionary]:
 			"gaps": [
 				{"x_start": 36.0, "x_end": 41.5},
 				{"x_start": 92.0, "x_end": 98.0},
+				# Lantern ravine: hidden planks appear only in the raised lantern's light.
+				{"x_start": 127.0, "x_end": 133.6},
 				{"x_start": 178.0, "x_end": 185.0},
 				{"x_start": 256.0, "x_end": 262.0},
 			],
@@ -81,6 +83,15 @@ static func get_all() -> Array[Dictionary]:
 				{"id": "ch1_cp1", "x": 72.0},
 				{"id": "ch1_cp2", "x": 160.0},
 				{"id": "ch1_cp3", "x": 242.0},
+			],
+			"lantern_hint_x": 120.0,
+			# Light trails: strings of sparks that draw the jump to make (or the secret route).
+			"trails": [
+				{"x0": 27.5, "x1": 34.5, "y0": 1.0, "y1": 1.6, "peak": 1.6, "n": 5},
+				{"x0": 90.0, "x1": 100.0, "y0": 0.8, "y1": 0.8, "peak": 2.9, "n": 8},
+				{"x0": 125.5, "x1": 135.0, "y0": 0.8, "y1": 0.9, "peak": 1.7, "n": 7, "lantern": true},
+				{"x0": 162.5, "x1": 171.0, "y0": 1.2, "y1": 4.0, "peak": 0.8, "n": 7},
+				{"x0": 254.5, "x1": 259.0, "y0": 0.9, "y1": 3.2, "peak": 1.0, "n": 5},
 			],
 			"choices": [
 				{
@@ -99,7 +110,8 @@ static func get_all() -> Array[Dictionary]:
 				{"id": "shrine_ch1_2", "x": 259.0, "y": 3.30, "bounty": 4},
 			],
 			"switches": [
-				{"id": "sw_ch1_1", "x": 139.0, "gate_x": 152.0, "clue_x": 130.0},
+				# Poyraz squeezes under the old gate and pulls the lever on the other side.
+				{"id": "sw_ch1_1", "x": 154.0, "gate_x": 152.0, "clue_x": 146.0, "by": "poyraz", "send_radius": 7.0},
 			],
 			"captions": [
 				{"at": 5.0, "text_key": "ch1.cap1"},
@@ -123,7 +135,7 @@ static func get_all() -> Array[Dictionary]:
 				{"id": "c1_f4", "x": 65.5, "y": 1.4, "kind": "firefly"},
 				{"id": "c1_f5", "x": 95.0, "y": 2.9, "kind": "firefly"},
 				{"id": "c1_d2", "x": 103.5, "y": 0.25, "kind": "digSpot"},
-				{"id": "c1_f6", "x": 124.0, "y": 1.5, "kind": "firefly"},
+				{"id": "c1_f6", "x": 134.4, "y": 1.5, "kind": "firefly"},
 				{"id": "c1_f7", "x": 171.0, "y": 4.2, "kind": "firefly"},
 				{"id": "c1_f8", "x": 181.5, "y": 1.6, "kind": "firefly"},
 				{"id": "c1_f9", "x": 220.0, "y": 1.4, "kind": "firefly"},
@@ -144,13 +156,18 @@ static func get_all() -> Array[Dictionary]:
 				{"x": 181.5, "w": 4.2, "h": 0.08, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.42, "crumble": true},
 				# Ravine 4: crumbling stepping bridge; bounty altar above needs a double jump.
 				{"x": 259.0, "w": 3.6, "h": 0.10, "tex": "res://assets/ch1/crumble_bridge.png", "scale": 0.36, "crumble": true},
+				# Lantern ravine planks (listed last so older ledge indices stay stable).
+				{"x": 128.8, "w": 3.0, "h": 0.70, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.32, "floating": true, "lantern_reveal": true},
+				{"x": 131.9, "w": 3.0, "h": 1.20, "tex": "res://assets/ch1/wood_platform.png", "scale": 0.32, "floating": true, "lantern_reveal": true},
 			],
 			"hazards": [
 				{"id": "h1_b1", "x": 47.0, "kind": "bramble", "radius": 0.85},
 				{"id": "h1_p1", "x": 62.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 4.2, "patrol_speed": 2.1},
-				{"id": "h1_p2", "x": 122.0, "kind": "bramble_patrol", "radius": 0.85, "patrol_range": 4.0, "patrol_speed": 1.9},
+				{"id": "h1_p2", "x": 119.0, "kind": "bramble_patrol", "radius": 0.85, "patrol_range": 2.5, "patrol_speed": 1.9},
+				# Light-shy thorns: they shrink back when the raised lantern comes near.
+				{"id": "h1_b3", "x": 136.0, "kind": "bramble", "radius": 0.85, "light_shy": true},
 				{"id": "h1_p3", "x": 191.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 3.0, "patrol_speed": 2.3},
-				{"id": "h1_b2", "x": 199.0, "kind": "bramble", "radius": 0.85},
+				{"id": "h1_b2", "x": 199.0, "kind": "bramble", "radius": 0.85, "light_shy": true},
 				{"id": "h1_p4", "x": 272.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 5.2, "patrol_speed": 2.5},
 			],
 			"encounters": [

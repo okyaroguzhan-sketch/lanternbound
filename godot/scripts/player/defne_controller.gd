@@ -31,6 +31,17 @@ var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
 # Landing squash (adapted from GDQuest's platformer Skin): short squash when touching down.
 var _squash_t: float = 0.0
+var lantern_raised := true
+# Fluid motion (visual only): smoothed turn, lean, stretch/squash, spring-driven scarf.
+var _vis_face := 1.0
+var _prev_vx := 0.0
+var _lean := 0.0
+var _stretch_t := 0.0
+var _scarf_ang := 0.0
+var _scarf_vel := 0.0
+var _idle_look_t := 0.0
+var _dust_cd := 0.0
+var _raise_t := 1.0
 var _was_airborne := false
 var _air_peak_vy := 0.0
 var walk_cycle: float = 0.0
@@ -257,8 +268,8 @@ func set_bond_aura(active: bool) -> void:
 	if _aura_halo != null and is_instance_valid(_aura_halo):
 		_aura_halo.visible = active
 	if lantern_glow != null and is_instance_valid(lantern_glow):
-		lantern_glow.energy = 1.65 if active else 1.15
-		lantern_glow.texture_scale = 3.35 if active else 2.6
+		lantern_glow.energy = (1.65 if active else 1.15) if lantern_raised else (0.95 if active else 0.6)
+		lantern_glow.texture_scale = (3.35 if active else 2.6) if lantern_raised else (1.9 if active else 1.5)
 		lantern_glow.color = Color("#ffe27a") if active else Color("#ffcb66")
 
 func set_bond_level(bond_val: float) -> void:
@@ -420,6 +431,8 @@ func _physics_process(delta: float) -> void:
 			velocity.x = dir * 280.0 * speed_mult
 		coyote_timer = 0.0
 		jump_buffer_timer = 0.0
+		_stretch_t = 0.12
+		_spawn_dust(-1.0)
 		emit_signal("jumped")
 	elif jump_pressed_now and double_jump_enabled and air_jumps_left > 0 and not is_on_floor() and coyote_timer <= 0.0 and not _about_to_land():
 		air_jumps_left -= 1
@@ -427,6 +440,7 @@ func _physics_process(delta: float) -> void:
 		if absf(dir) > 0.1:
 			velocity.x = dir * maxf(absf(velocity.x), 260.0 * speed_mult)
 		jump_buffer_timer = 0.0
+		_stretch_t = 0.10
 		emit_signal("double_jumped")
 
 	move_and_slide()
@@ -441,11 +455,27 @@ func _physics_process(delta: float) -> void:
 		_was_airborne = false
 		if _air_peak_vy > 380.0:
 			_squash_t = 0.14
+			_spawn_dust(0.0)
 		_air_peak_vy = 0.0
 	_squash_t = maxf(0.0, _squash_t - delta)
+	_stretch_t = maxf(0.0, _stretch_t - delta)
+	_dust_cd = maxf(0.0, _dust_cd - delta)
 	var sq := _squash_t / 0.14
+	var st := _stretch_t / 0.12
+	# Turning: the body flips over ~0.12 s instead of snapping; a hard reversal at speed kicks up dust.
+	var face_f := float(facing)
+	if signf(_vis_face) != signf(face_f) and absf(velocity.x) > 160.0 and is_on_floor() and _dust_cd <= 0.0:
+		_spawn_dust(-face_f)
+	_vis_face = move_toward(_vis_face, face_f, delta * 16.0)
+	var face_scale := signf(_vis_face) * maxf(0.25, absf(_vis_face)) if _vis_face != 0.0 else face_f * 0.25
+	# Lean into acceleration and speed.
+	var accel_x := (velocity.x - _prev_vx) / maxf(delta, 0.001)
+	_prev_vx = velocity.x
+	var lean_target := clampf(velocity.x / SPEED, -1.2, 1.2) * 0.05 + clampf(accel_x * 0.00004, -0.06, 0.06)
+	_lean = lerpf(_lean, lean_target if is_on_floor() else lean_target * 0.4, 10.0 * delta)
 	# Animate Oddmar multi-part rig
-	visual_root.scale = Vector2(float(facing) * (1.0 + 0.10 * sq), 1.0 - 0.12 * sq)
+	visual_root.scale = Vector2(face_scale * (1.0 + 0.10 * sq - 0.07 * st), 1.0 - 0.12 * sq + 0.10 * st)
+	visual_root.rotation = _lean
 	if mode == "train" and is_on_floor():
 		visual_root.position.y = sin(anim_time * 11.5) * 1.0
 	else:
@@ -460,23 +490,51 @@ func _physics_process(delta: float) -> void:
 			emit_signal("footstep")
 	var bob_y := (absf(sin(walk_cycle * 2.0)) * -3.5) if (moving and not airborne) else ((-2.0 if velocity.y < 0.0 else 1.5) if airborne else sin(anim_time * 2.2) * 1.4)
 	if leg_front and leg_back:
-		var swing := sin(walk_cycle) * 0.55 if (moving and not airborne) else ((-0.35 if velocity.y < 0.0 else 0.25) if airborne else 0.0)
-		leg_front.rotation = swing
-		leg_back.rotation = -swing
+		var stride := clampf(absf(velocity.x) / SPEED, 0.35, 1.0) * 0.6
+		if moving and not airborne:
+			var swing := sin(walk_cycle) * stride
+			leg_front.rotation = swing
+			leg_back.rotation = -swing
+		elif airborne:
+			# Tuck the legs while rising, reach down when falling.
+			var tuck := -0.55 if velocity.y < 0.0 else 0.15
+			leg_front.rotation = lerpf(leg_front.rotation, tuck, 14.0 * delta)
+			if velocity.y >= 0.0:
+				leg_front.rotation = maxf(leg_front.rotation, 0.05)
+			leg_back.rotation = lerpf(leg_back.rotation, 0.45 if velocity.y < 0.0 else -0.1, 12.0 * delta)
+		else:
+			leg_front.rotation = lerpf(leg_front.rotation, 0.0, 10.0 * delta)
+			leg_back.rotation = lerpf(leg_back.rotation, 0.0, 10.0 * delta)
 	if torso:
-		torso.position.y = TORSO_BASE_Y + bob_y
+		# Gentle breathing while standing.
+		torso.position.y = TORSO_BASE_Y + bob_y + ((sin(anim_time * 2.1) * 0.8) if not moving and not airborne else 0.0)
 		torso.rotation = lerpf(torso.rotation, (0.04 if moving else 0.0) + clampf(velocity.y * 0.00012, -0.06, 0.06), 12.0 * delta)
 	if head:
 		head.position.y = HEAD_BASE_Y + bob_y * 0.9
 		var target_head_rot := (0.04 + sin(walk_cycle * 2.0 - 0.5) * 0.045) if (moving and not airborne) else (clampf(velocity.y * 0.00018, -0.08, 0.08) if airborne else sin(anim_time * 2.0) * 0.025)
+		# Standing still for a while: she looks around (down at Poyraz, up at the sky).
+		if not moving and not airborne:
+			_idle_look_t += delta
+			if _idle_look_t > 3.0:
+				target_head_rot += 0.10 * sin((_idle_look_t - 3.0) * 0.9)
+		else:
+			_idle_look_t = 0.0
 		head.rotation = lerpf(head.rotation, target_head_rot, 14.0 * delta)
 	if scarf:
 		scarf.position.y = SCARF_BASE_Y + bob_y * 0.9
 		var train_breeze := (0.12 + sin(anim_time * 9.0) * 0.06) if mode == "train" else 0.0
-		scarf.rotation = ((0.22 + sin(anim_time * 7.5) * 0.12) if moving else (clampf(velocity.y * 0.0005, -0.10, 0.35) + sin(anim_time * 5.0) * 0.08 if airborne else 0.05 + sin(anim_time * 3.0) * 0.05)) + train_breeze
+		var scarf_target := ((0.22 + sin(anim_time * 7.5) * 0.12) if moving else (clampf(velocity.y * 0.0005, -0.10, 0.35) + sin(anim_time * 5.0) * 0.08 if airborne else 0.05 + sin(anim_time * 3.0) * 0.05)) + train_breeze
+		# Spring: the scarf trails behind changes of speed and settles with a little overshoot.
+		_scarf_vel += ((scarf_target + absf(accel_x) * 0.00003) - _scarf_ang) * 90.0 * delta
+		_scarf_vel *= exp(-7.0 * delta)
+		_scarf_ang += _scarf_vel * delta
+		scarf.rotation = _scarf_ang
 	if arm:
 		arm.position.y = ARM_BASE_Y + bob_y * 0.85
 		var target_arm_rot := (-0.08 + sin(walk_cycle) * 0.18) if (moving and not airborne) else ((-0.22 if velocity.y < 0.0 else 0.14) if airborne else sin(anim_time * 2.2) * 0.04)
+		# Raised lantern: the arm lifts the lantern high in front of her.
+		_raise_t = move_toward(_raise_t, 1.0 if lantern_raised else 0.0, delta * 5.0)
+		target_arm_rot = lerpf(target_arm_rot, -0.95 + sin(anim_time * 2.4) * 0.04, _raise_t)
 		arm.rotation = lerpf(arm.rotation, target_arm_rot, 14.0 * delta)
 		if lantern:
 			var lantern_pendulum := (sin(walk_cycle - 0.55) * 0.14) if (moving and not airborne) else (clampf(-velocity.x * 0.0004 * float(facing), -0.20, 0.20) if airborne else sin(anim_time * 2.6) * 0.05)
@@ -498,3 +556,19 @@ func _ledge_assist(dir: float) -> void:
 			position.x += side * 6.0
 			velocity.y = minf(velocity.y, 0.0)
 			return
+
+# Lowered lantern: small warm glow. Raised: wide bright light that reveals hidden things.
+func set_lantern_raised(v: bool) -> void:
+	lantern_raised = v
+	if lantern_glow != null and is_instance_valid(lantern_glow):
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(lantern_glow, "energy", (1.65 if bond_aura_active else 1.15) if v else (0.95 if bond_aura_active else 0.6), 0.35)
+		tw.tween_property(lantern_glow, "texture_scale", (3.35 if bond_aura_active else 2.6) if v else (1.9 if bond_aura_active else 1.5), 0.35)
+
+# Little dust puff at her feet (jump take-off, hard landing, skid).
+func _spawn_dust(dirx: float) -> void:
+	_dust_cd = 0.25
+	var w := get_parent()
+	if w == null or not w.has_method("_spawn_one_shot_burst"):
+		return
+	w._spawn_one_shot_burst(global_position + Vector2(dirx * 10.0, -4.0), Color("#d9c3a0"), 7)

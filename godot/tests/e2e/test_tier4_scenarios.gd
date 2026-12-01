@@ -681,6 +681,7 @@ func _t4_scen_11(h: Variant) -> void:
 	h.place_defne_at_world_x(float(sw.get("x", 100.0)))
 	await h.step_frames(2)
 	await h.tap_action("interact", 2)
+	await h.wait_until(func(): return not bool(w.call("is_gate_blocking", float(sw.get("gate_x", 114.0)))), 3.0)
 	h.assert_false(bool(w.call("is_gate_blocking", float(sw.get("gate_x", 114.0)))), "Stone gate opened")
 
 	# Collect all lights (incl. digSpots) & all moments (incl. ch1_secret)
@@ -913,35 +914,24 @@ func _joy_tap(h: Variant, btn_idx: int) -> void:
 	await h.step_frames(2)
 
 func _fight_gamepad_battle(h: Variant, battle: Variant, story: Variant, verify_prompts: bool = false) -> bool:
+	# Light duel with a gamepad only: (X) bursts the nearest mist orb, (A) jumps over thorn mist.
 	if verify_prompts:
-		h.assert_eq(String(battle.get("timing_btn").get("text")), h.tr_text("battle.tapStrike.gamepad"), "Battle timing button shows gamepad prompt")
-	var parry_done := false
-	for _turn in range(16):
-		if not bool(battle.get("visible")) or int(battle.get("state")) == 3:
-			break
+		h.assert_eq(String(battle.get("btn_jump").get("text")), h.tr_text("duel.jump"), "Duel shows the jump action")
+	var t0 := Time.get_ticks_msec()
+	while bool(battle.get("visible")) and int(battle.get("state")) != 3 and Time.get_ticks_msec() - t0 < 40000:
 		if bool(story.get("visible")):
 			await _joy_tap(h, JOY_BUTTON_A)
 			continue
-		await h.wait_until(func(): return int(battle.get("state")) == 0 or int(battle.get("state")) == 3 or not bool(battle.get("visible")), 3.0)
-		if int(battle.get("state")) == 3 or not bool(battle.get("visible")):
-			break
-		await _joy_tap(h, JOY_BUTTON_DPAD_RIGHT)
-		await _joy_tap(h, JOY_BUTTON_DPAD_LEFT)
-		await _joy_tap(h, JOY_BUTTON_A)
-		await h.step_frames(2)
-		battle.set("timing_pos", 0.5)
-		await _joy_tap(h, JOY_BUTTON_A)
-		var saw_parry: bool = await h.wait_until(func():
-			return bool(battle.get("_parry_window_active")) or int(battle.get("state")) == 0 or int(battle.get("state")) == 3 or not bool(battle.get("visible"))
-		, 3.0)
-		if saw_parry and bool(battle.get("_parry_window_active")):
-			if verify_prompts and not parry_done:
-				h.assert_eq(String(battle.get("parry_btn").get("text")), h.tr_text("battle.parry_prompt.gamepad"), "Battle parry button shows gamepad prompt")
+		var defne = battle.get("defne_actor")
+		var hit_x: float = defne.position.x + defne.size.x * 0.55
+		var thorn_near := false
+		for o in battle.get("_orbs"):
+			if String(o["kind"]) == "thorn" and float(o["x"]) - hit_x < 150.0:
+				thorn_near = true
+		if thorn_near:
 			await _joy_tap(h, JOY_BUTTON_A)
-			parry_done = true
-		await h.wait_until(func(): return int(battle.get("state")) == 0 or int(battle.get("state")) == 3 or not bool(battle.get("visible")), 4.0)
-	if verify_prompts:
-		h.assert_true(parry_done, "Parried enemy projectile with JOY_A")
+		else:
+			await _joy_tap(h, JOY_BUTTON_X)
 	if int(battle.get("state")) == 3:
 		await _joy_tap(h, JOY_BUTTON_A)
 		await h.step_frames(3)
@@ -1053,7 +1043,10 @@ func _t4_scen_18(h: Variant) -> void:
 	h.assert_false(bool(ll[0]["solid"]), "Plank stays hidden far from the lantern")
 	h.place_defne_at_world_x(62.0)
 	await h.step_frames(30)
-	h.assert_true(bool(ll[0]["solid"]), "Plank solidifies when the lantern is near")
+	h.assert_false(bool(ll[0]["solid"]), "Plank stays hidden while the lantern is lowered")
+	m.call("set_lantern", true)
+	await h.step_frames(30)
+	h.assert_true(bool(ll[0]["solid"]), "Plank solidifies when the raised lantern is near")
 	h.assert_eq(String(m.get("chapter").get("roman", "")), "I-2", "HUD roman shows I-2")
 	# I-3: the mist wall advances and catches an idle Defne.
 	m.call("_setup_chapter", 0, false, 3)

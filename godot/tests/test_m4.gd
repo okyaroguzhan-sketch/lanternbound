@@ -127,7 +127,7 @@ func _test_f16_multitouch_balloon_release(main: Node) -> void:
 	for c in hud.mobile_pad.get_children():
 		if c is TouchScreenButton:
 			tsbs.append(c as TouchScreenButton)
-	_assert(tsbs.size() == 5, "F16.1 mobile_pad contains 5 TouchScreenButtons (actual=%d)" % tsbs.size())
+	_assert(tsbs.size() == 6, "F16.1 mobile_pad contains 6 TouchScreenButtons incl. lantern (actual=%d)" % tsbs.size())
 	for b in tsbs:
 		_assert(b.texture_normal != null and b.shape_centered and b.shape is RectangleShape2D, "F16.2 TouchScreenButton valid texture/shape: " + b.name)
 

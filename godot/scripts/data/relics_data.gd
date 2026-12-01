@@ -11,7 +11,7 @@ const ICON_DIR := "res://assets/ui/icons/"
 const HANDMADE := {
 	"zeytinlik_1": [
 		{"icon": "photo", "house": "dede_evi"},
-		{"icon": "whistle", "replace": "c1_f2"},
+		{"icon": "whistle", "replace": "c1_f6", "lantern": true},
 		{"icon": "marble", "replace": "c1_f7"},
 	],
 	"zeytinlik_2": [
@@ -68,6 +68,7 @@ static func relics_for(ch: Dictionary) -> Array:
 			"x": 0.0,
 			"y": 0.0,
 			"replace": String(s.get("replace", "")),
+			"lantern": bool(s.get("lantern", false)),
 		}
 		if r["house"] != "":
 			for h in houses_for(ch):

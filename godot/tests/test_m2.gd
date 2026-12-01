@@ -216,6 +216,8 @@ func _test_f9_ledge_visual_collision_alignment(main: Node) -> void:
 		_assert(ledges.size() > 0, "F9.0 %s has ledges" % ch_id)
 
 		for l in ledges:
+			if bool(l.get("lantern_reveal", false)):
+				continue  # lantern planks are solid only in the raised lantern's light
 			var wx := float(l["x"])
 			var h_u := float(l["h"])
 			var tex_path := String(l.get("tex", "res://assets/ch1/stone_wall.png"))

@@ -975,8 +975,8 @@ func _t3_pw_27(h: Variant) -> void:
 	h.place_defne_at_world_x(float(sw.get("x", 100.0)))
 	await h.step_frames(2)
 	await h.tap_action("whistle", 2)
-	await h.step_frames(2)
-	h.assert_false(bool(w.call("is_gate_blocking", float(sw.get("gate_x", 114.0)))), "Whistle activates switch & opens gate")
+	await h.wait_until(func(): return not bool(w.call("is_gate_blocking", float(sw.get("gate_x", 114.0)))), 3.0)
+	h.assert_false(bool(w.call("is_gate_blocking", float(sw.get("gate_x", 114.0)))), "Whistle sends Poyraz: switch & gate open")
 	# Cooldown blocks immediate re-whistle
 	h.place_defne_at_world_x(h.get_hazard_x(ch0, "h1_b1") - 3.0)
 	await h.tap_action("whistle", 2)

@@ -43,6 +43,8 @@ signal upgrade_purchased(upgrade_id: String)
 signal choice_made(choice_id: String, option: String)
 
 var relic_status := Vector2i(0, 0)
+var btn_lantern: TouchPadButton
+var _lantern_allowed := false
 var end_relic_row: HFlowContainer
 var end_relic_lbl: Label
 
@@ -635,6 +637,9 @@ func _build_gameplay_hud() -> void:
 	btn_down = _touch_btn("BtnDown", "↓", "move_down")
 	btn_down.visible = false
 	btn_jump = _touch_btn("BtnJump", "↑", "jump")
+	btn_lantern = _touch_btn("BtnLantern", "", "lantern")
+	btn_lantern.icon_rect.texture = LBStyle.icon("lantern")
+	btn_lantern.visible = false
 
 func _touch_btn(node_name: String, txt: String, action: String) -> TouchPadButton:
 	var b := TouchPadButton.new()
@@ -2197,7 +2202,7 @@ func _layout_touch_controls(safe_w: float, safe_h: float) -> void:
 	var pad_margin_x := 14.0 if safe_w < 460.0 else 20.0
 	var pad_y := safe_h - pad_margin_b - btn_sz
 	var step := (90.0 if safe_w >= 410.0 else 80.0) * pad_scale
-	for b in [btn_left, btn_right, btn_whistle, btn_down, btn_jump]:
+	for b in [btn_left, btn_right, btn_whistle, btn_down, btn_jump, btn_lantern]:
 		if b != null:
 			b.scale = Vector2(pad_scale, pad_scale)
 	btn_left.position = Vector2(pad_margin_x, pad_y)
@@ -2207,6 +2212,8 @@ func _layout_touch_controls(safe_w: float, safe_h: float) -> void:
 	btn_jump.position = Vector2(right_x, pad_y)
 	btn_whistle.position = Vector2(right_x - step, pad_y)
 	btn_down.position = Vector2(right_x - step, pad_y)
+	if btn_lantern != null:
+		btn_lantern.position = Vector2(right_x, pad_y - step)
 
 func set_title_visible(vis: bool) -> void:
 	title_panel.visible = vis
@@ -3489,8 +3496,14 @@ func _process(delta: float) -> void:
 			else:
 				var in_t := clampf((_caption_elapsed - float(entry.get("in_delay", 0.0))) / 0.22, 0.0, 1.0)
 				wlbl.modulate = Color(1.0, 1.0, 1.0, in_t)
+		# The dark band fades with its words, so no empty bar is left behind.
+		var band_a := clampf(_caption_elapsed / 0.2, 0.0, 1.0)
+		if caption_timer <= fade_window:
+			band_a = minf(band_a, clampf((caption_timer - 0.25) / (fade_window - 0.6), 0.0, 1.0))
+		caption_lbl.self_modulate.a = band_a
 		if caption_timer <= 0.0:
 			caption_lbl.visible = false
+			caption_lbl.self_modulate.a = 1.0
 			_clear_caption_words()
 	if _story_card_timer > 0.0:
 		_story_card_timer -= delta
@@ -3593,3 +3606,12 @@ func _logo_size(fs: int) -> Vector2:
 	if t == null or t.get_height() == 0:
 		return Vector2(h * 4.0, h)
 	return Vector2(h * float(t.get_width()) / float(t.get_height()), h)
+
+func set_lantern_state(raised: bool, allowed: bool) -> void:
+	_lantern_allowed = allowed
+	if btn_lantern == null:
+		return
+	btn_lantern.visible = allowed
+	btn_lantern.modulate = Color(1.25, 1.1, 0.75) if raised else Color(0.8, 0.78, 0.75)
+	if btn_lantern.icon_rect != null:
+		btn_lantern.icon_rect.modulate = Color("#b8560f") if raised else LBStyle.INK

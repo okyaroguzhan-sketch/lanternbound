@@ -36,6 +36,8 @@ var hazard_nodes: Dictionary = {}
 var hazard_meta: Dictionary = {}
 var collectible_nodes: Dictionary = {}
 var relic_nodes: Dictionary = {}
+signal trail_spark(done: bool)
+var trails: Array = []
 var house_nodes: Dictionary = {}
 var encounter_nodes: Dictionary = {}
 # Sneakable shadows: {eid: {"sprite": Sprite2D, "period": float, "open": float}}.
@@ -89,6 +91,8 @@ var _patrols_ticked_frame: int = -1
 
 var canvas_mod: CanvasModulate
 var lantern_ledges: Array = []
+# Raised lantern: reveals hidden planks, makes light-shy thorns shrink back, shows lantern-only relics.
+var lantern_raised := true
 # Short camera "look" at a point (e.g. the gate a switch opened), then back to Defne.
 var _cam_focus_x: float = 0.0
 var _cam_focus_t: float = 0.0
@@ -315,6 +319,7 @@ func clear() -> void:
 	hazard_meta.clear()
 	collectible_nodes.clear()
 	relic_nodes.clear()
+	trails.clear()
 	house_nodes.clear()
 	encounter_nodes.clear()
 	sneak_encounters.clear()
@@ -481,6 +486,8 @@ func load_chapter(ch: Dictionary) -> void:
 				(collectible_nodes[under] as Node2D).visible = false
 	for h in ch.get("houses", []):
 		_spawn_house_door(ch_id, h)
+	for t in ch.get("trails", []):
+		_spawn_trail(ch_id, t)
 
 	# 7. Living Hazards (static + patrolling + jumpable)
 	for hz in ch.get("hazards", []):
@@ -794,32 +801,95 @@ func _build_ravines(ch_id: String, gaps: Array, shader_mode: String) -> void:
 		var root := Node2D.new()
 		root.z_index = 0
 		add_child(root)
-		# Soft shadow band right under the lip, then solid darkness below.
-		var band := Polygon2D.new()
-		band.polygon = PackedVector2Array([Vector2(xa, lip), Vector2(xb, lip), Vector2(xb, lip + 70.0), Vector2(xa, lip + 70.0)])
-		band.vertex_colors = PackedColorArray([Color(deep, 0.35), Color(deep, 0.35), Color(deep, 0.95), Color(deep, 0.95)])
-		root.add_child(band)
+		# Painted ravine: warm earth fading into darkness, layered rock strata, ragged
+		# soil walls with stones and hanging roots, grass overhanging the lip.
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(xa) * 7 + 13
+		var soil := Color("#5e3a20") if shader_mode != "storm_stone" else Color("#3e4250")
 		var fill := Polygon2D.new()
-		fill.polygon = PackedVector2Array([Vector2(xa, lip + 69.0), Vector2(xb, lip + 69.0), Vector2(xb, 1400.0), Vector2(xa, 1400.0)])
-		fill.color = deep
+		fill.polygon = PackedVector2Array([Vector2(xa, lip - 10.0), Vector2(xb, lip - 10.0), Vector2(xb, 1400.0), Vector2(xa, 1400.0)])
+		fill.vertex_colors = PackedColorArray([soil.darkened(0.35), soil.darkened(0.35), deep, deep])
 		root.add_child(fill)
-		# Earthen side walls (slightly lighter) so the ravine reads as cut into the hill.
-		var wall_c := deep.lightened(0.18)
+		var depth_grad := Polygon2D.new()
+		depth_grad.polygon = PackedVector2Array([Vector2(xa, lip + 40.0), Vector2(xb, lip + 40.0), Vector2(xb, lip + 260.0), Vector2(xa, lip + 260.0)])
+		depth_grad.vertex_colors = PackedColorArray([Color(deep, 0.0), Color(deep, 0.0), Color(deep, 1.0), Color(deep, 1.0)])
+		root.add_child(depth_grad)
+		# Strata bands (back wall of the ravine).
+		for k in range(3):
+			var sy := lip + 30.0 + float(k) * 46.0
+			var band := Polygon2D.new()
+			var pts := PackedVector2Array()
+			var steps := 10
+			for n in range(steps + 1):
+				pts.append(Vector2(lerpf(xa, xb, float(n) / steps), sy + rng.randf_range(-7.0, 7.0)))
+			for n in range(steps, -1, -1):
+				pts.append(Vector2(lerpf(xa, xb, float(n) / steps), sy + 18.0 + rng.randf_range(-5.0, 5.0)))
+			band.polygon = pts
+			band.color = Color(soil.lightened(0.08 - 0.05 * k), 0.55 - 0.15 * k)
+			root.add_child(band)
+		# Ragged side walls covering the terrain's straight cut.
 		for side in [0, 1]:
 			var wx := xa if side == 0 else xb
 			var dirx := 1.0 if side == 0 else -1.0
-			var wall := Polygon2D.new()
 			var wy := ya if side == 0 else yb
-			wall.polygon = PackedVector2Array([
-				Vector2(wx, wy + 10.0), Vector2(wx + dirx * 26.0, wy + 60.0),
-				Vector2(wx + dirx * 18.0, 1400.0), Vector2(wx, 1400.0)])
-			wall.color = wall_c
+			var wall := Polygon2D.new()
+			var wp := PackedVector2Array([Vector2(wx - dirx * 6.0, wy - 4.0)])
+			var yy := wy - 4.0
+			while yy < wy + 330.0:
+				yy += rng.randf_range(18.0, 34.0)
+				wp.append(Vector2(wx + dirx * rng.randf_range(16.0, 38.0), yy))
+			wp.append(Vector2(wx - dirx * 6.0, yy))
+			wall.polygon = wp
+			wall.vertex_colors = PackedColorArray()
+			var cols := PackedColorArray()
+			for q in wp:
+				var t := clampf((q.y - wy) / 300.0, 0.0, 1.0)
+				cols.append(soil.lerp(deep, t * 0.9))
+			wall.vertex_colors = cols
+			wall.z_index = 2
 			root.add_child(wall)
+			var rim := Line2D.new()
+			for q in range(1, wp.size() - 1):
+				rim.add_point(wp[q])
+			rim.width = 3.0
+			rim.default_color = Color(0.12, 0.07, 0.04, 0.7)
+			rim.z_index = 2
+			root.add_child(rim)
+			# Stones bedded in the wall.
+			for n in range(3):
+				var st := _make_circle_poly(rng.randf_range(5.0, 9.0), Color("#8a7a66").darkened(rng.randf_range(0.0, 0.3)), 9)
+				st.position = Vector2(wx + dirx * rng.randf_range(6.0, 16.0), wy + rng.randf_range(20.0, 120.0))
+				st.z_index = 2
+				root.add_child(st)
+			# Roots dangling from the lip.
+			for n in range(2):
+				var root_line := Line2D.new()
+				var rx := wx + dirx * rng.randf_range(10.0, 40.0)
+				var ry := wy + 6.0
+				var length := rng.randf_range(40.0, 90.0)
+				for m in range(6):
+					root_line.add_point(Vector2(rx + sin(float(m) * 1.3 + rx) * 4.0, ry + length * float(m) / 5.0))
+				root_line.width = 2.5
+				root_line.default_color = Color("#3b2414")
+				root_line.z_index = 3
+				root.add_child(root_line)
+			# Grass hanging over the edge.
+			var tuft := Polygon2D.new()
+			var tp := PackedVector2Array()
+			for n in range(7):
+				var tx := wx + dirx * (float(n) * 6.0 - 4.0)
+				tp.append(Vector2(tx, wy - 2.0))
+				tp.append(Vector2(tx + dirx * 3.0, wy + rng.randf_range(10.0, 22.0)))
+			tp.append(Vector2(wx + dirx * 40.0, wy - 2.0))
+			tuft.polygon = tp
+			tuft.color = Color("#5d7a2e") if shader_mode != "storm_stone" else Color("#4a5a3a")
+			tuft.z_index = 3
+			root.add_child(tuft)
 		# Faint mist pooling at the bottom.
 		var mist := Polygon2D.new()
-		var my := lip + 150.0
-		mist.polygon = PackedVector2Array([Vector2(xa, my), Vector2(xb, my), Vector2(xb, my + 60.0), Vector2(xa, my + 60.0)])
-		mist.vertex_colors = PackedColorArray([Color("#8fa0c8", 0.0), Color("#8fa0c8", 0.0), Color("#8fa0c8", 0.22), Color("#8fa0c8", 0.22)])
+		var my := lip + 170.0
+		mist.polygon = PackedVector2Array([Vector2(xa, my), Vector2(xb, my), Vector2(xb, my + 70.0), Vector2(xa, my + 70.0)])
+		mist.vertex_colors = PackedColorArray([Color("#8fa0c8", 0.0), Color("#8fa0c8", 0.0), Color("#8fa0c8", 0.25), Color("#8fa0c8", 0.25)])
 		root.add_child(mist)
 
 func _build_terrain_ribbon(ch: Dictionary) -> void:
@@ -873,10 +943,14 @@ func _build_terrain_ribbon(ch: Dictionary) -> void:
 		body.add_child(col_poly)
 
 		var earth_poly := PackedVector2Array()
+		var lean_a := 84.0 if (mode != "train" and seg_a > start_x + 0.5) else 0.0
+		var lean_b := 84.0 if (mode != "train" and seg_b < end_x - 0.5) else 0.0
 		for p in pts:
 			earth_poly.append(Vector2(p.x, p.y + 235.0))
-		earth_poly.append(Vector2(seg_b * ChaptersData.WORLD_SCALE, 1400.0))
-		earth_poly.append(Vector2(seg_a * ChaptersData.WORLD_SCALE, 1400.0))
+		earth_poly.append(Vector2(pts[pts.size() - 1].x + lean_b, pts[pts.size() - 1].y + 299.0))
+		earth_poly.append(Vector2(seg_b * ChaptersData.WORLD_SCALE + lean_b, 1400.0))
+		earth_poly.append(Vector2(seg_a * ChaptersData.WORLD_SCALE - lean_a, 1400.0))
+		earth_poly.append(Vector2(pts[0].x - lean_a, pts[0].y + 299.0))
 		var earth_fill := Polygon2D.new()
 		earth_fill.polygon = earth_poly
 		earth_fill.color = earth_base.lerp(tint.darkened(0.68), 0.30)
@@ -904,6 +978,24 @@ func _build_terrain_ribbon(ch: Dictionary) -> void:
 			verts.append(t0); uvs.append(Vector2(u0, 0.16))
 			verts.append(b1); uvs.append(Vector2(u1, 0.99))
 			verts.append(b0); uvs.append(Vector2(u0, 0.99))
+
+		# Where a segment meets a ravine, let the soil wall lean into the gap (a V-shaped
+		# chasm with textured rock faces instead of a straight vertical cut).
+		if mode != "train":
+			for end_i in [0, 1]:
+				var ex := seg_a if end_i == 0 else seg_b
+				if ex <= start_x + 0.5 or ex >= end_x - 0.5:
+					continue
+				var dirx := -1.0 if end_i == 0 else 1.0
+				var ep := pts[0] if end_i == 0 else pts[pts.size() - 1]
+				var top := Vector2(ep.x, ep.y + 6.0)
+				var bot := Vector2(ep.x, ep.y + 300.0)
+				var lean := Vector2(ep.x + dirx * 84.0, ep.y + 300.0)
+				var ue := (ep.x - start_px) / tile_px
+				var ul := (lean.x - start_px) / tile_px
+				verts.append(top); uvs.append(Vector2(ue, 0.30))
+				verts.append(bot); uvs.append(Vector2(ue, 0.99))
+				verts.append(lean); uvs.append(Vector2(ul, 0.99))
 
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -1574,6 +1666,34 @@ func _spawn_risk_shrine(ch_id: String, rs: Dictionary) -> void:
 	shape.shape = rect
 	area.add_child(shape)
 
+	# A wooden post carries the raised altar down to the ground (no floating shrines).
+	if wy_off > 0.6:
+		var post_h := wy_off * ChaptersData.WORLD_SCALE
+		var post := Polygon2D.new()
+		post.polygon = PackedVector2Array([Vector2(-6, -6), Vector2(6, -6), Vector2(8, post_h), Vector2(-8, post_h)])
+		post.color = Color("#5a3a1e")
+		post.z_index = -1
+		area.add_child(post)
+		var grain := Line2D.new()
+		grain.add_point(Vector2(-1, 0))
+		grain.add_point(Vector2(1, post_h))
+		grain.width = 2.0
+		grain.default_color = Color("#3b2412")
+		grain.z_index = -1
+		area.add_child(grain)
+		var brace := Line2D.new()
+		brace.add_point(Vector2(-22, post_h - 2))
+		brace.add_point(Vector2(0, post_h - 46))
+		brace.add_point(Vector2(22, post_h - 2))
+		brace.width = 5.0
+		brace.default_color = Color("#4a2f18")
+		brace.z_index = -1
+		area.add_child(brace)
+		var foot := _make_circle_poly(16.0, Color("#7d6e5c"), 10)
+		foot.scale = Vector2(1.0, 0.45)
+		foot.position = Vector2(0, post_h)
+		foot.z_index = -1
+		area.add_child(foot)
 	var altar_tex: Texture2D = load("res://assets/ch1/shrine_altar.png")
 	if altar_tex != null:
 		var altar_sp := Sprite2D.new()
@@ -2574,7 +2694,8 @@ func _spawn_hazard(ch_id: String, hz: Dictionary) -> void:
 	elif kind == "rolling_stone":
 		var boulder := Sprite2D.new()
 		boulder.texture = load("res://assets/ch1/rolling_boulder.png")
-		boulder.scale = Vector2(0.13, 0.13)
+		boulder.scale = Vector2(0.34, 0.34)
+		boulder.position = Vector2(0, -4)
 		area.add_child(boulder)
 		visual_node = boulder
 	elif kind == "reef":
@@ -2663,6 +2784,9 @@ func _spawn_hazard(ch_id: String, hz: Dictionary) -> void:
 		"jumpable": jumpable,
 		"clear_height": float(hz.get("clear_height", 28.0)),
 		"overlap_cd": 0.0,
+		"light_shy": bool(hz.get("light_shy", false)),
+		"retract": 0.0,
+		"x": wx,
 	}
 	hazard_meta[hid] = meta
 
@@ -2675,7 +2799,7 @@ func _spawn_hazard(ch_id: String, hz: Dictionary) -> void:
 
 	area.body_entered.connect(func(body):
 		if body == defne:
-			if _is_defne_clearing_jumpable(meta):
+			if _is_defne_clearing_jumpable(meta) or float(meta.get("retract", 0.0)) > 0.6:
 				return
 			meta["overlap_cd"] = 0.45
 			emit_signal("hazard_hit", hid, kind)
@@ -3241,6 +3365,14 @@ func _process(delta: float) -> void:
 	for hid in hazard_meta.keys():
 		var meta: Dictionary = hazard_meta[hid]
 		meta["overlap_cd"] = maxf(0.0, float(meta["overlap_cd"]) - delta)
+		if bool(meta.get("light_shy", false)):
+			var near := lantern_raised and absf(defne.position.x / ChaptersData.WORLD_SCALE - float(meta["x"])) < 4.5
+			meta["retract"] = move_toward(float(meta["retract"]), 1.0 if near else 0.0, delta * 3.0)
+			var harea: Area2D = meta["area"]
+			if is_instance_valid(harea):
+				var r := float(meta["retract"])
+				harea.scale = Vector2(1.0 - 0.35 * r, 1.0 - 0.7 * r)
+				harea.modulate.a = 1.0 - 0.45 * r
 		if bool(meta.get("jumpable", false)) and float(meta["overlap_cd"]) <= 0.0:
 			var area: Area2D = meta["area"]
 			if is_instance_valid(area) and area.overlaps_body(defne):
@@ -3290,12 +3422,17 @@ func _process(delta: float) -> void:
 
 	for rid in relic_nodes:
 		var rn := relic_nodes[rid] as Node2D
+		if is_instance_valid(rn) and bool(rn.get_meta("lantern_only", false)):
+			var seen := lantern_raised and absf(defne.position.x - rn.position.x) < 6.0 * ChaptersData.WORLD_SCALE
+			rn.modulate.a = move_toward(rn.modulate.a, 1.0 if seen else 0.0, 0.05)
+			rn.set_meta("hidden", rn.modulate.a < 0.5)
 		if is_instance_valid(rn):
 			rn.position.y = float(rn.get_meta("base_y")) + sin(time_sec * 2.4 + float(rn.get_meta("phase"))) * 7.0
 			var halo := rn.get_node_or_null("Halo") as Node2D
 			if halo != null:
 				var hs := 1.0 + sin(time_sec * 3.2) * 0.12
 				halo.scale = Vector2(hs, hs)
+	_update_trails(time_sec)
 	for hid in house_nodes:
 		var hn := house_nodes[hid] as Node2D
 		if is_instance_valid(hn):
@@ -3362,7 +3499,7 @@ func _update_lantern_ledges() -> void:
 	var px := defne.position.x / ChaptersData.WORLD_SCALE
 	for e in lantern_ledges:
 		var d := absf(px - float(e["x"]))
-		var a := clampf(1.0 - (d - 3.4) / 2.2, 0.0, 1.0)
+		var a := clampf(1.0 - (d - 3.4) / 2.2, 0.0, 1.0) if lantern_raised else 0.0
 		var sp: Sprite2D = e["sprite"]
 		if sp != null and is_instance_valid(sp):
 			sp.modulate = Color(1.0, 0.92, 0.75, lerpf(sp.modulate.a, a, 0.15))
@@ -3532,6 +3669,10 @@ func _spawn_relic(ch_id: String, r: Dictionary) -> void:
 	area.z_index = 12
 	area.set_meta("base_y", py)
 	area.set_meta("phase", float(r["x"]) * 0.37)
+	if bool(r.get("lantern", false)):
+		area.set_meta("lantern_only", true)
+		area.set_meta("hidden", true)
+		area.modulate.a = 0.0
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 34.0
@@ -3550,7 +3691,7 @@ func _spawn_relic(ch_id: String, r: Dictionary) -> void:
 	spr.modulate = Color("#ffe7a8")
 	area.add_child(spr)
 	area.body_entered.connect(func(body):
-		if body == defne and relic_nodes.has(rid) and not bool(area.get_meta("taken", false)):
+		if body == defne and relic_nodes.has(rid) and not bool(area.get_meta("taken", false)) and not bool(area.get_meta("hidden", false)):
 			area.set_meta("taken", true)
 			emit_signal("relic_picked", rid)
 			clear_relic.call_deferred(rid)
@@ -3604,3 +3745,52 @@ func set_house_searched(hid: String) -> void:
 		for c in n.get_children():
 			if c is Label:
 				c.visible = false
+
+func set_lantern_raised(v: bool) -> void:
+	lantern_raised = v
+	if defne != null and defne.has_method("set_lantern_raised"):
+		defne.set_lantern_raised(v)
+
+# A light trail: small sparks along the arc of a jump (or a secret route).
+func _spawn_trail(ch_id: String, t: Dictionary) -> void:
+	var n := int(t.get("n", 5))
+	var sparks: Array = []
+	for i in range(n):
+		var u := float(i) / float(maxi(1, n - 1))
+		var wx := lerpf(float(t["x0"]), float(t["x1"]), u)
+		var gy := ChaptersData.ground_pixel_y(ch_id, wx)
+		var wy := lerpf(float(t.get("y0", 1.0)), float(t.get("y1", 1.0)), u) + 4.0 * float(t.get("peak", 1.0)) * u * (1.0 - u)
+		var node := Node2D.new()
+		node.position = Vector2(wx * ChaptersData.WORLD_SCALE, gy - wy * ChaptersData.WORLD_SCALE)
+		node.z_index = 11
+		node.add_child(_make_circle_poly(11.0, Color("#ffd27a", 0.25), 12))
+		node.add_child(_make_circle_poly(5.0, Color("#fff4c8", 0.95), 10))
+		add_child(node)
+		sparks.append({"node": node, "taken": false, "phase": u * 4.0})
+	trails.append({"sparks": sparks, "lantern": bool(t.get("lantern", false)), "done": false})
+
+func _update_trails(time_sec: float) -> void:
+	if defne == null:
+		return
+	var dp := defne.position + Vector2(0, -40)
+	for tr in trails:
+		var all_taken := true
+		for sp in tr["sparks"]:
+			if bool(sp["taken"]) or not is_instance_valid(sp["node"]):
+				continue
+			var node: Node2D = sp["node"]
+			all_taken = false
+			var shown := (not bool(tr["lantern"])) or lantern_raised
+			node.modulate.a = move_toward(node.modulate.a, 1.0 if shown else 0.15, 0.08)
+			node.scale = Vector2.ONE * (0.9 + sin(time_sec * 4.0 + float(sp["phase"])) * 0.15)
+			if shown and node.position.distance_to(dp) < 46.0:
+				sp["taken"] = true
+				_spawn_one_shot_burst(node.global_position, Color("#ffe9a8"), 6)
+				node.queue_free()
+				var left := 0
+				for o in tr["sparks"]:
+					if not bool(o["taken"]):
+						left += 1
+				emit_signal("trail_spark", left == 0)
+		if all_taken and not bool(tr["done"]):
+			tr["done"] = true

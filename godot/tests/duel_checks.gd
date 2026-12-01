@@ -77,7 +77,7 @@ func run(main: Node) -> void:
 	b._clear_orbs()
 	b._jump_t = -1.0
 	_force_orb(b, "thorn", hit_x + 2.0)
-	await _frames(3)
+	b._process(0.05)
 	_ok(b.player_hp < hp0 and b.hits_taken >= 1, "D3 standing still gets hit by thorn")
 
 	# D4 Light key bursts nearest mist orb; Poyraz clears all with cooldown

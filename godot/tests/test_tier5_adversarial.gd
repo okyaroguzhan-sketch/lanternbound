@@ -555,8 +555,12 @@ func _t5_adv_09_coyote_buffer_and_all_ledges(main: Node) -> void:
 		var d: DefneController = main.world.defne
 		var ch_id := String(main.chapter["id"])
 		var ch_ledges: Array = main.chapter["ledges"]
-		expected_total_ledges += ch_ledges.size()
+		for l_cnt in ch_ledges:
+			if not bool(l_cnt.get("lantern_reveal", false)):
+				expected_total_ledges += 1
 		for l in ch_ledges:
+			if bool(l.get("lantern_reveal", false)):
+				continue  # lantern planks are solid only in the raised lantern's light
 			total_ledges += 1
 			var lx := float(l["x"])
 			var lh := float(l["h"])
@@ -858,8 +862,8 @@ func _t5_adv_12_pet_prompt_whistle_priority_and_warn_throttle(main: Node) -> voi
 	main.idle_time = 0.0
 	main.world.defne.position.x = 5.0 * ChaptersData.WORLD_SCALE
 	main.world.poyraz.position = main.world.defne.position + Vector2(-40.0, 0.0)
-	main._process(1.6)
-	_assert(main.hud.interact_btn.visible and main.hud.interact_btn.text == I18n.tr_text("prompt.pet"), "T5_ADV_12a Idle > 1.4s near Poyraz shows prompt.pet")
+	main._process(2.7)
+	_assert(main.hud.interact_btn.visible and main.hud.interact_btn.text == I18n.tr_text("prompt.pet"), "T5_ADV_12a Idle > 2.5s near Poyraz shows prompt.pet")
 
 	# 2. Whistle priority: closer c1_d2 prioritized over hazards (whistle_cooldown == 0.0 here)
 	var d2_x := 94.0
