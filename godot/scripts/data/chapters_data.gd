@@ -163,7 +163,7 @@ static func get_all() -> Array[Dictionary]:
 			"hazards": [
 				{"id": "h1_b1", "x": 47.0, "kind": "bramble", "radius": 0.85},
 				{"id": "h1_p1", "x": 62.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 4.2, "patrol_speed": 2.1},
-				{"id": "h1_p2", "x": 119.0, "kind": "bramble_patrol", "radius": 0.85, "patrol_range": 2.5, "patrol_speed": 1.9},
+				{"id": "h1_p2", "x": 121.5, "kind": "bramble_patrol", "radius": 0.85, "patrol_range": 2.0, "patrol_speed": 1.9},
 				# Light-shy thorns: they shrink back when the raised lantern comes near.
 				{"id": "h1_b3", "x": 136.0, "kind": "bramble", "radius": 0.85, "light_shy": true},
 				{"id": "h1_p3", "x": 191.0, "kind": "rolling_stone", "radius": 0.85, "patrol_range": 3.0, "patrol_speed": 2.3},

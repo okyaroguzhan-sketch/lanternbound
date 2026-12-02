@@ -279,3 +279,15 @@ Testler: e2e 231/232 (tek hata: Oyunu_Baslat.bat ortam testi, bu makinede çalı
   - Sisin hızı kısım kısım artar (3,25 → 3,45 → 3,65) ve "Sis hızlanıyor!" uyarısı çıkar.
   - Domino köprü: 14 birimlik uçurumun üstünde 4 çürük kalas var.
 - Kıvılcımlar daha görünür: turuncu hale, koyu kenar, parlak çekirdek.
+
+---
+## v0.22.0 — 02.12.2026 (Claude)
+- **Yeni ana menü, "Bekçinin defteri"**: Menü artık dedenin açık defteri (Gemini görselleri: defter sayfası, pirinç fener, tahta kalas, mum mühür).
+  - Sol sayfa: logo, el yazısı alt başlık, pirinç fener. Fener açılışta yanar, alevi ve ışığı koddan.
+  - Sağ sayfa: "Yolculuğa Başla/Devam Et" tahta kalas, mühür üstüne basılır; diğer seçenekler el yazısı satırlar, üstüne gelince kırmızı mürekkep altı çizgi.
+  - Görseller: assets/ui/journal/ (yeşil zeminleri temizlendi).
+- **Asset düzeltmeleri**:
+  - Kare parçacıklar artık yumuşak yuvarlak (bütün CPUParticles2D'ye otomatik).
+  - Ruhların arkasındaki sert gri disk yerine yumuşak ışıltı.
+  - I-1'de dikenli top (h1_p2) ruhtan uzaklaştırıldı: x 121.5.
+  - Ön plandaki ağaç yalnızca Eylül gövdenin arkasındayken yarı saydam oluyor.

@@ -382,6 +382,8 @@ func clear() -> void:
 	hit_stop_timer = 0.0
 
 func _exit_tree() -> void:
+	if get_tree() != null and get_tree().node_added.is_connected(_on_any_node_added):
+		get_tree().node_added.disconnect(_on_any_node_added)
 	var vp := get_viewport()
 	if vp != null and vp.size_changed.is_connected(_update_camera_zoom):
 		vp.size_changed.disconnect(_update_camera_zoom)
@@ -2895,16 +2897,14 @@ func _spawn_encounter(ch_id: String, enc: Dictionary) -> void:
 		swirl.color = Color(tint.r, tint.g, tint.b, 0.55)
 		area.add_child(swirl)
 
-		area.add_child(_make_circle_poly(96.0 if is_boss else 74.0, Color(tint.r, tint.g, tint.b, 0.20), 20))
-		area.add_child(_make_circle_poly(58.0 if is_boss else 44.0, Color(tint.r, tint.g, tint.b, 0.34), 16))
+		area.add_child(_soft_glow(96.0 if is_boss else 74.0, Color(tint.r, tint.g, tint.b, 0.40)))
 	else:
 		var circle := CircleShape2D.new()
 		circle.radius = 68.0 if is_boss else 56.0
 		shape.shape = circle
 		area.add_child(shape)
 
-		area.add_child(_make_circle_poly(78.0 if is_boss else 60.0, Color(tint.r, tint.g, tint.b, 0.20), 20))
-		area.add_child(_make_circle_poly(46.0 if is_boss else 36.0, Color(tint.r, tint.g, tint.b, 0.34), 16))
+		area.add_child(_soft_glow(78.0 if is_boss else 60.0, Color(tint.r, tint.g, tint.b, 0.40)))
 
 	var sp := Sprite2D.new()
 	sp.texture = load(String(enc.get("sprite", "res://assets/spirits/spirit_mist.png")))
@@ -3676,9 +3676,10 @@ func _update_fg_occluders(delta: float) -> void:
 	for sp in fg_occluders:
 		if sp == null or not is_instance_valid(sp) or sp.texture == null:
 			continue
-		var half_w := float(sp.texture.get_width()) * absf(sp.scale.x) * 0.42
+		# Only fade when Eylül is really hidden by the trunk/body, not anywhere under a wide canopy.
+		var half_w := float(sp.texture.get_width()) * absf(sp.scale.x) * 0.20
 		var behind := absf(defne.position.x - sp.position.x) < half_w
-		var target_a := 0.32 if behind else 1.0
+		var target_a := 0.5 if behind else 1.0
 		sp.modulate.a = lerpf(sp.modulate.a, target_a, clampf(delta * 6.0, 0.0, 1.0))
 
 # One of Grandpa's belongings, floating where it can be reached (often high up).
@@ -3869,3 +3870,42 @@ func deactivate_switch(id: String) -> void:
 
 func switch_hold_left(id: String) -> float:
 	return float(switch_nodes.get(id, {}).get("hold_left", 0.0))
+
+
+# Soft round glow (no hard disc edge) and round particles: painted look, never squares.
+static var _soft_tex: GradientTexture2D
+static func soft_dot_tex() -> GradientTexture2D:
+	if _soft_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.add_point(0.45, Color(1, 1, 1, 0.55))
+		g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+		_soft_tex = GradientTexture2D.new()
+		_soft_tex.gradient = g
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL
+		_soft_tex.fill_from = Vector2(0.5, 0.5)
+		_soft_tex.fill_to = Vector2(1.0, 0.5)
+		_soft_tex.width = 64
+		_soft_tex.height = 64
+	return _soft_tex
+
+func _soft_glow(radius: float, col: Color) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = soft_dot_tex()
+	s.scale = Vector2.ONE * (radius * 2.0 / 64.0)
+	s.modulate = col
+	return s
+
+func _on_any_node_added(n: Node) -> void:
+	if n is CPUParticles2D and (n as CPUParticles2D).texture == null and is_ancestor_of(n):
+		var p := n as CPUParticles2D
+		p.texture = soft_dot_tex()
+		# The texture is 64px: rescale so particles keep their intended size.
+		p.scale_amount_min = p.scale_amount_min * 2.0 / 64.0
+		p.scale_amount_max = p.scale_amount_max * 2.0 / 64.0
+
+func _enter_tree() -> void:
+	if not get_tree().node_added.is_connected(_on_any_node_added):
+		get_tree().node_added.connect(_on_any_node_added)
+	for n in find_children("*", "CPUParticles2D", true, false):
+		_on_any_node_added(n)

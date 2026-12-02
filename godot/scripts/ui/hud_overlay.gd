@@ -695,7 +695,7 @@ func _build_title_screen() -> void:
 	bg.texture = load("res://assets/story/prologue_3_dawn.png")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.modulate = Color(0.52, 0.48, 0.45, 1.0)
+	bg.modulate = Color(0.46, 0.42, 0.40, 1.0)
 	title_panel.add_child(bg)
 
 	# Build version tag (bottom-right) so testers always know which build they opened.
@@ -713,25 +713,18 @@ func _build_title_screen() -> void:
 	ver_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_panel.add_child(ver_lbl)
 
-	# Warm lantern glow around the porch lantern + slow fireflies (cozy, cheap: 1 light sprite).
-	var glow := TextureRect.new()
-	glow.name = "TitleLanternGlow"
-	glow.texture = LBStyle.tex(LBStyle.UI + "disc_brass_glow.png")
-	glow.modulate = Color(1.0, 0.82, 0.45, 0.0)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_panel.add_child(glow)
-	_title_glow = glow
 
-	# Left-side vignette so the menu reads over the painting.
+	# Soft dark vignette all round: the painting becomes a table the journal rests on.
 	var vign := TextureRect.new()
 	vign.name = "TitleVignette"
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.06, 0.04, 0.02, 0.72))
-	grad.set_color(1, Color(0.06, 0.04, 0.02, 0.0))
+	grad.set_color(0, Color(0.05, 0.03, 0.02, 0.15))
+	grad.set_color(1, Color(0.05, 0.03, 0.02, 0.78))
 	var gt := GradientTexture2D.new()
 	gt.gradient = grad
-	gt.fill_from = Vector2(0.0, 0.5)
-	gt.fill_to = Vector2(0.62, 0.5)
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 1.05)
 	vign.texture = gt
 	vign.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -745,16 +738,27 @@ func _build_title_screen() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_panel.add_child(center)
 
+	# "Bekçinin defteri": the menu is Grandpa's open journal.
+	var book := TextureRect.new()
+	book.name = "TitleJournal"
+	book.texture = load(JOURNAL_UI + "page.png")
+	book.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	book.stretch_mode = TextureRect.STRETCH_SCALE
+	book.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(book)
+	_title_book = book
+
+	# Left page: wordmark, hand-written line, and the brass lantern that lights up.
 	var v := VBoxContainer.new()
 	v.name = "TitleColumn"
 	_title_vbox = v
-	v.position = Vector2(48, 26)
 	v.add_theme_constant_override("separation", 10)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(v)
 
-	# Logo: "Lanternb" + brass lantern + "und", then kilim strip + hand-written subtitle.
 	var logo_row := HBoxContainer.new()
 	logo_row.name = "TitleLogo"
+	logo_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	logo_row.add_theme_constant_override("separation", 0)
 	v.add_child(logo_row)
 	var h := Label.new()
@@ -763,7 +767,6 @@ func _build_title_screen() -> void:
 	_style_logo_label(h)
 	logo_row.add_child(h)
 	h.visible = false
-	# The logo is a painted wordmark: the lantern is the "o" (Fener Y_o_lu / Lanternb_o_und).
 	var lamp := TextureRect.new()
 	lamp.name = "TitleLogoLantern"
 	lamp.texture = _logo_texture()
@@ -780,78 +783,106 @@ func _build_title_screen() -> void:
 	logo_row.add_child(h2)
 	_title_heading_tail = h2
 
-	var sub_row := HBoxContainer.new()
-	sub_row.add_theme_constant_override("separation", 12)
+	var sub_row := VBoxContainer.new()
+	sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	sub_row.add_theme_constant_override("separation", 6)
 	v.add_child(sub_row)
-	var strip := LBStyle.kilim_strip(110.0)
-	strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sub_row.add_child(strip)
 	title_sub_lbl = Label.new()
 	title_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_sub_lbl.custom_minimum_size = Vector2(320, 0)
 	var hf := LBStyle.font_hand()
 	if hf != null:
 		title_sub_lbl.add_theme_font_override("font", hf)
 	title_sub_lbl.add_theme_font_size_override("font_size", 26)
-	title_sub_lbl.add_theme_color_override("font_color", LBStyle.CREAM)
-	title_sub_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
-	title_sub_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	title_sub_lbl.add_theme_color_override("font_color", LBStyle.INK)
 	sub_row.add_child(title_sub_lbl)
+	var strip := LBStyle.kilim_strip(110.0)
+	strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sub_row.add_child(strip)
 
-	# Wooden beam the paper tags hang from.
-	var beam := ColorRect.new()
-	beam.name = "TitleBeam"
-	beam.color = Color("#7a5428")
-	beam.custom_minimum_size = Vector2(300, 7)
-	beam.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(beam)
+	# Brass lantern: painted body, flame and glow from code.
+	var lan_box := Control.new()
+	lan_box.name = "TitleLantern"
+	lan_box.custom_minimum_size = Vector2(120, 170)
+	lan_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lan_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(lan_box)
+	_title_lantern_box = lan_box
+	var lan_glow := TextureRect.new()
+	lan_glow.name = "TitleLanternGlow"
+	var gg := Gradient.new()
+	gg.set_color(0, Color(1, 1, 1, 1.0))
+	gg.add_point(0.35, Color(1, 1, 1, 0.35))
+	gg.set_color(gg.get_point_count() - 1, Color(1, 1, 1, 0.0))
+	var ggt := GradientTexture2D.new()
+	ggt.gradient = gg
+	ggt.fill = GradientTexture2D.FILL_RADIAL
+	ggt.fill_from = Vector2(0.5, 0.5)
+	ggt.fill_to = Vector2(1.0, 0.5)
+	ggt.width = 128
+	ggt.height = 128
+	lan_glow.texture = ggt
+	lan_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lan_glow.modulate = Color(1.0, 0.62, 0.22, 0.0)
+	lan_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lan_box.add_child(lan_glow)
+	_title_glow = lan_glow
+	var flame := Polygon2D.new()
+	flame.name = "TitleFlame"
+	flame.polygon = PackedVector2Array([Vector2(0, -26), Vector2(7, -10), Vector2(8, 0), Vector2(4, 6), Vector2(-4, 6), Vector2(-8, 0), Vector2(-7, -10)])
+	flame.color = Color("#ffb54a")
+	var core := Polygon2D.new()
+	core.polygon = PackedVector2Array([Vector2(0, -14), Vector2(4, -4), Vector2(3, 3), Vector2(-3, 3), Vector2(-4, -4)])
+	core.color = Color("#fff4c8")
+	flame.add_child(core)
+	flame.scale = Vector2.ZERO
+	_title_flame = flame
+	var lan_img := TextureRect.new()
+	lan_img.texture = load(JOURNAL_UI + "lantern.png")
+	lan_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lan_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lan_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lan_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lan_box.add_child(lan_img)
+	lan_box.add_child(flame)
 
+	# Right page: the play plank with Grandpa's seal, then hand-written entries.
 	var btns := VBoxContainer.new()
 	btns.name = "TitleTags"
-	btns.add_theme_constant_override("separation", 6)
-	v.add_child(btns)
+	btns.add_theme_constant_override("separation", 4)
+	center.add_child(btns)
 	_title_tags_box = btns
 
 	title_btn_play = Button.new()
 	title_btn_play.name = "TitleBtnPlay"
-	title_btn_play.custom_minimum_size = Vector2(240, 58)
-	LBStyle.style_button(title_btn_play, true, 24)
-	title_btn_play.icon = LBStyle.icon("lantern")
+	title_btn_play.custom_minimum_size = Vector2(240, 64)
+	_style_plank_button(title_btn_play)
 	title_btn_play.pressed.connect(func(): emit_signal("start_pressed"))
-	_add_title_tag(btns, title_btn_play, 18.0)
+	btns.add_child(title_btn_play)
+	var seal := TextureRect.new()
+	seal.name = "TitleSeal"
+	seal.texture = load(JOURNAL_UI + "seal.png")
+	seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_btn_play.add_child(seal)
+	_title_seal = seal
 
-	title_btn_atlas = Button.new()
-	title_btn_atlas.name = "TitleBtnAtlas"
-	title_btn_atlas.custom_minimum_size = Vector2(220, 48)
-	LBStyle.style_button(title_btn_atlas, false, 19)
-	title_btn_atlas.icon = LBStyle.icon("map")
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 8)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btns.add_child(spacer)
+	_title_entries_spacer = spacer
+
+	title_btn_atlas = _make_journal_entry("TitleBtnAtlas", "map", btns)
 	title_btn_atlas.pressed.connect(_open_atlas)
-	_add_title_tag(btns, title_btn_atlas, 10.0)
-
-	title_btn_journal = Button.new()
-	title_btn_journal.name = "TitleBtnJournal"
-	title_btn_journal.custom_minimum_size = Vector2(220, 48)
-	LBStyle.style_button(title_btn_journal, false, 19)
-	title_btn_journal.icon = LBStyle.icon("journal")
+	title_btn_journal = _make_journal_entry("TitleBtnJournal", "journal", btns)
 	title_btn_journal.pressed.connect(_open_journal)
-	_add_title_tag(btns, title_btn_journal, 10.0)
-
-	title_btn_prologue = Button.new()
-	title_btn_prologue.name = "TitleBtnPrologue"
-	title_btn_prologue.custom_minimum_size = Vector2(220, 48)
-	LBStyle.style_button(title_btn_prologue, false, 19)
-	title_btn_prologue.icon = LBStyle.icon("scroll")
+	title_btn_prologue = _make_journal_entry("TitleBtnPrologue", "scroll", btns)
 	title_btn_prologue.pressed.connect(func(): emit_signal("watch_prologue_pressed"))
-	_add_title_tag(btns, title_btn_prologue, 10.0)
-
-	title_btn_settings = Button.new()
-	title_btn_settings.name = "TitleBtnSettings"
-	title_btn_settings.custom_minimum_size = Vector2(200, 46)
-	LBStyle.style_button(title_btn_settings, false, 18)
-	title_btn_settings.icon = LBStyle.icon("settings")
+	title_btn_settings = _make_journal_entry("TitleBtnSettings", "settings", btns)
 	title_btn_settings.pressed.connect(_toggle_title_settings)
-	_add_title_tag(btns, title_btn_settings, 10.0)
 
 	# Settings card (difficulty + credits) opens next to the tags.
 	_title_settings_panel = PanelContainer.new()
@@ -910,6 +941,9 @@ func _build_title_screen() -> void:
 	title_btn_credits.pressed.connect(_open_credits)
 	sv.add_child(title_btn_credits)
 
+	var ver_node := title_panel.get_node_or_null("BuildVersionLabel")
+	if ver_node != null:
+		title_panel.move_child(ver_node, title_panel.get_child_count() - 1)
 	# Legacy handle kept for layout code: the title buttons now live in a vertical tag list.
 	_title_btns_row = null
 
@@ -923,6 +957,170 @@ func _style_logo_label(l: Label) -> void:
 	l.add_theme_constant_override("outline_size", 6)
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	l.add_theme_constant_override("shadow_offset_y", 4)
+
+const JOURNAL_UI := "res://assets/ui/journal/"
+var _title_book: TextureRect
+var _title_lantern_box: Control
+var _title_flame: Polygon2D
+var _title_seal: TextureRect
+var _title_entries_spacer: Control
+var _title_intro_t := -1.0
+
+# Wooden plank (Gemini art) for the main action; dark burnt-in letters.
+func _style_plank_button(b: Button) -> void:
+	var plank := load(JOURNAL_UI + "plank.png") as Texture2D
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sbt := StyleBoxTexture.new()
+		sbt.texture = plank
+		sbt.texture_margin_left = 40
+		sbt.texture_margin_right = 40
+		sbt.texture_margin_top = 30
+		sbt.texture_margin_bottom = 30
+		sbt.content_margin_left = 64
+		sbt.content_margin_right = 26
+		sbt.content_margin_top = 6
+		sbt.content_margin_bottom = 8
+		if st == "hover" or st == "hover_pressed":
+			sbt.modulate_color = Color(1.08, 1.04, 0.95)
+		elif st == "pressed":
+			sbt.modulate_color = Color(0.86, 0.80, 0.72)
+			sbt.content_margin_top = 10
+			sbt.content_margin_bottom = 4
+		b.add_theme_stylebox_override(st, sbt)
+	b.add_theme_stylebox_override("focus", LBStyle.focus_ring())
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, Color("#3a2010"))
+	b.add_theme_color_override("font_outline_color", Color(1.0, 0.9, 0.7, 0.35))
+	b.add_theme_constant_override("outline_size", 2)
+	var df := LBStyle.font_display()
+	if df != null:
+		b.add_theme_font_override("font", df)
+	b.add_theme_font_size_override("font_size", 24)
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.clip_text = false
+
+# A hand-written line on the journal page: ink text, small icon, underline on hover.
+func _make_journal_entry(node_name: String, icon_name: String, parent: Control) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.flat = true
+	b.icon = LBStyle.icon(icon_name)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(220, 46)
+	var empty := StyleBoxEmpty.new()
+	empty.content_margin_left = 10
+	for st in ["normal", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, empty)
+	var hov := StyleBoxLine.new()
+	hov.color = Color(0.66, 0.19, 0.13, 0.75)
+	hov.thickness = 2
+	hov.grow_begin = -10
+	hov.vertical = false
+	var hov_sb := StyleBoxFlat.new()
+	hov_sb.bg_color = Color(0.66, 0.19, 0.13, 0.08)
+	hov_sb.border_color = Color(0.66, 0.19, 0.13, 0.7)
+	hov_sb.border_width_bottom = 2
+	hov_sb.content_margin_left = 10
+	hov_sb.corner_radius_top_left = 4
+	hov_sb.corner_radius_top_right = 4
+	b.add_theme_stylebox_override("hover", hov_sb)
+	b.add_theme_stylebox_override("hover_pressed", hov_sb)
+	b.add_theme_stylebox_override("focus", hov_sb)
+	var ink := LBStyle.INK
+	var red := Color("#9a2e1e")
+	b.add_theme_color_override("font_color", ink)
+	b.add_theme_color_override("font_pressed_color", red)
+	b.add_theme_color_override("font_hover_color", red)
+	b.add_theme_color_override("font_focus_color", red)
+	b.add_theme_color_override("font_hover_pressed_color", red)
+	b.add_theme_color_override("icon_normal_color", LBStyle.INK_SOFT)
+	b.add_theme_color_override("icon_hover_color", red)
+	b.add_theme_color_override("icon_pressed_color", red)
+	b.add_theme_color_override("icon_focus_color", red)
+	b.add_theme_constant_override("icon_max_width", 24)
+	b.add_theme_constant_override("h_separation", 12)
+	var hf := LBStyle.font_hand()
+	if hf != null:
+		b.add_theme_font_override("font", hf)
+	b.add_theme_font_size_override("font_size", 30)
+	parent.add_child(b)
+	return b
+
+# Places the journal and its two pages inside the safe area.
+func _layout_title_journal(safe_w: float, safe_h: float, tight_h: bool) -> void:
+	if _title_book == null:
+		return
+	var top := 56.0
+	var avail := Vector2(safe_w - 12.0, safe_h - top - 6.0)
+	var aspect := 1280.0 / 729.0
+	var bw := minf(avail.x, avail.y * aspect)
+	var bh := bw / aspect
+	var bx := (safe_w - bw) * 0.5
+	var by := top + (avail.y - bh) * 0.5
+	_title_book.position = Vector2(bx, by)
+	_title_book.size = Vector2(bw, bh)
+	var lp := Rect2(bx + bw * 0.085, by + bh * 0.07, bw * 0.37, bh * 0.84)
+	var rp := Rect2(bx + bw * 0.545, by + bh * 0.10, bw * 0.355, bh * 0.80)
+	var small := bh < 420.0
+	var logo_fs := 30 if bh < 340.0 else (38 if small else 54)
+	if _title_logo_lamp != null:
+		_title_logo_lamp.custom_minimum_size = _logo_size(logo_fs)
+		var ls := _title_logo_lamp.custom_minimum_size
+		if ls.x > lp.size.x:
+			_title_logo_lamp.custom_minimum_size = ls * (lp.size.x / ls.x)
+	for hl in [_title_heading_lbl, _title_heading_tail]:
+		if hl != null:
+			hl.add_theme_font_size_override("font_size", logo_fs)
+	if title_sub_lbl != null:
+		title_sub_lbl.add_theme_font_size_override("font_size", 18 if small else 26)
+		title_sub_lbl.custom_minimum_size = _measure_wrapped_label(title_sub_lbl, lp.size.x, 24.0)
+	if _title_lantern_box != null:
+		var lh := clampf(bh * 0.30, 0.0, 190.0)
+		_title_lantern_box.visible = lh >= 70.0
+		_title_lantern_box.custom_minimum_size = Vector2(lh * 0.62, lh)
+		_title_glow.size = Vector2(lh * 1.3, lh * 1.3)
+		_title_glow.position = Vector2(lh * 0.31 - lh * 0.65, lh * 0.58 - lh * 0.65)
+		_title_flame.position = Vector2(lh * 0.31, lh * 0.60)
+	_title_vbox.add_theme_constant_override("separation", 4 if small else 12)
+	_title_vbox.position = lp.position
+	_title_vbox.custom_minimum_size = Vector2(lp.size.x, 0)
+	_title_vbox.size = Vector2(lp.size.x, 0)
+	_title_vbox.reset_size()
+	var vh := _title_vbox.get_combined_minimum_size().y
+	_title_vbox.position.y = lp.position.y + maxf(0.0, (lp.size.y - vh) * 0.5)
+	# Right page.
+	var row_h := clampf(floorf((rp.size.y - 70.0) / 5.0), 38.0, 52.0)
+	var play_h := clampf(row_h + 18.0, 54.0, 72.0)
+	var entry_fs := 22 if row_h < 44.0 else 28
+	if title_btn_play != null:
+		title_btn_play.custom_minimum_size = Vector2(rp.size.x, play_h)
+		title_btn_play.add_theme_font_size_override("font_size", 16 if rp.size.x < 300.0 else (20 if small else 24))
+		var seal_sz := play_h * (1.08 if rp.size.x < 300.0 else 1.25)
+		_title_seal.size = Vector2(seal_sz, seal_sz)
+		_title_seal.position = Vector2(-seal_sz * 0.32, (play_h - seal_sz) * 0.5)
+		_title_seal.pivot_offset = _title_seal.size * 0.5
+		var sbt := title_btn_play.get_theme_stylebox("normal") as StyleBoxTexture
+		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var sb2 := title_btn_play.get_theme_stylebox(st) as StyleBoxTexture
+			if sb2 != null:
+				sb2.content_margin_left = seal_sz * 0.58
+				sb2.content_margin_right = maxf(30.0, play_h * 0.62)
+	if _title_entries_spacer != null:
+		_title_entries_spacer.custom_minimum_size.y = 2.0 if small else 10.0
+	for tb in [title_btn_atlas, title_btn_journal, title_btn_prologue, title_btn_settings]:
+		if tb != null:
+			tb.custom_minimum_size = Vector2(rp.size.x, row_h)
+			tb.add_theme_font_size_override("font_size", entry_fs)
+	_title_tags_box.add_theme_constant_override("separation", 0 if small else 4)
+	_title_tags_box.position = rp.position
+	_title_tags_box.size = Vector2(rp.size.x, 0)
+	_title_tags_box.reset_size()
+	var th := _title_tags_box.get_combined_minimum_size().y
+	_title_tags_box.position.y = rp.position.y + maxf(0.0, (rp.size.y - th) * 0.42)
+
+# Opening: the lantern lights, the seal is pressed onto the plank.
+func play_title_intro() -> void:
+	_title_intro_t = 0.0
 
 # Wraps a title button in a hanging paper-tag holder (a string from the beam + the tag).
 func _add_title_tag(parent: Control, btn: Button, string_len: float) -> void:
@@ -974,20 +1172,29 @@ func _layout_title_settings() -> void:
 # Gentle sway of the hanging tags + breathing lantern glow (title screen only).
 func _animate_title(delta: float) -> void:
 	if title_panel == null or not title_panel.visible:
+		_title_intro_t = -1.0
 		return
 	_title_anim_t += delta
-	for i in range(_title_tag_holders.size()):
-		var hld: Control = _title_tag_holders[i]
-		if hld == null or not is_instance_valid(hld):
-			continue
-		hld.pivot_offset = Vector2(37.0, 0.0)
-		hld.rotation = deg_to_rad(sin(_title_anim_t * 1.15 + float(i) * 0.9) * 1.3)
+	if _title_intro_t < 0.0:
+		_title_intro_t = 0.0
+	_title_intro_t += delta
+	# Lantern lights after a beat, then breathes and flickers.
+	var light := clampf((_title_intro_t - 0.5) / 0.7, 0.0, 1.0)
+	var flick := 0.92 + sin(_title_anim_t * 13.0) * 0.04 + sin(_title_anim_t * 7.3) * 0.05
+	if _title_flame != null and _title_lantern_box != null:
+		var fs := _title_lantern_box.custom_minimum_size.y / 120.0
+		_title_flame.scale = Vector2(fs * light * (0.96 + sin(_title_anim_t * 9.0) * 0.05), fs * light * flick)
 	if _title_glow != null:
-		var vp := get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280, 720)
-		var gsz := vp.y * 0.34
-		_title_glow.size = Vector2(gsz, gsz)
-		_title_glow.position = Vector2(vp.x * 0.30 - gsz * 0.5, vp.y * 0.30 - gsz * 0.5)
-		_title_glow.modulate.a = 0.30 + sin(_title_anim_t * 1.7) * 0.08
+		_title_glow.modulate.a = light * (0.55 + sin(_title_anim_t * 1.7) * 0.08) * flick
+	# Seal is stamped onto the plank: drops from above, slight bounce.
+	if _title_seal != null:
+		var st := clampf((_title_intro_t - 1.1) / 0.28, 0.0, 1.0)
+		var sc := lerpf(1.9, 1.0, ease(st, 0.4))
+		if _title_intro_t > 1.38:
+			sc = 1.0 + maxf(0.0, 0.08 - (_title_intro_t - 1.38) * 0.4)
+		_title_seal.scale = Vector2(sc, sc)
+		_title_seal.modulate.a = st
+		_title_seal.rotation = deg_to_rad(-8.0)
 
 func _build_end_banner() -> void:
 	end_panel = PanelContainer.new()
@@ -2102,31 +2309,7 @@ func _layout_responsive_hud(safe_w: float, safe_h: float) -> void:
 	# 4. Clamp title_panel, end_panel & modals inside safe_root
 	if _title_vbox != null:
 		var title_inner_w := maxf(240.0, minf(560.0, safe_w - 24.0))
-		var logo_fs := 34 if tight_h else (44 if safe_w < 640.0 else 60)
-		for hl in [_title_heading_lbl, _title_heading_tail]:
-			if hl != null:
-				hl.add_theme_font_size_override("font_size", logo_fs)
-		if _title_logo_lamp != null:
-			_title_logo_lamp.custom_minimum_size = _logo_size(logo_fs)
-		_title_vbox.position = Vector2(20.0 if safe_w < 640.0 else 48.0, 8.0 if tight_h else 26.0)
-		_title_vbox.add_theme_constant_override("separation", 4 if tight_h else 10)
-		if title_sub_lbl != null:
-			title_sub_lbl.add_theme_font_size_override("font_size", 20 if tight_h else 26)
-			var sub_w := minf(360.0, title_inner_w - 130.0)
-			title_sub_lbl.custom_minimum_size = _measure_wrapped_label(title_sub_lbl, maxf(160.0, sub_w), 30.0)
-		if _title_tags_box != null:
-			_title_tags_box.add_theme_constant_override("separation", 0 if tight_h else 6)
-		var tb_h := 38.0 if tight_h else 48.0
-		if title_btn_play != null:
-			title_btn_play.custom_minimum_size = Vector2(minf(240.0, title_inner_w), tb_h + 8.0)
-		for tb in [title_btn_atlas, title_btn_journal, title_btn_prologue, title_btn_settings]:
-			if tb != null:
-				tb.custom_minimum_size = Vector2(minf(220.0, title_inner_w), tb_h)
-		for hld in _title_tag_holders:
-			if hld != null and hld.get_child_count() > 0:
-				var pad := hld.get_child(0) as MarginContainer
-				if pad != null and pad.get_child_count() > 0:
-					(pad.get_child(0) as Control).custom_minimum_size.y = 2.0 if tight_h else 8.0
+		_layout_title_journal(safe_w, safe_h, tight_h)
 		if title_btn_difficulty != null:
 			title_btn_difficulty.custom_minimum_size = Vector2(minf(260.0, title_inner_w), 36.0 if tight_h else 44.0)
 		if title_diff_desc_lbl != null:
